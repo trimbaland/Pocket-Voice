@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-feature android:name="android.hardware.type.watch" android:required="false"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent></queries>
+  <application android:theme="@style/AppTheme" android:label="Pocket" android:icon="@drawable/ic_pocket" android:allowBackup="false">
+    <activity android:name=".MainActivity" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+    </activity>
+    <activity android:name=".CaptureActivity" android:exported="true" android:theme="@style/AppTheme"/>
+    <service android:name=".NoteListener" android:exported="true">
+      <intent-filter><action android:name="com.google.android.gms.wearable.DATA_CHANGED"/><data android:scheme="wear" android:host="*" android:pathPrefix="/pocket/"/></intent-filter>
+    </service>
+    <service android:name=".QuickTile" android:label="Pocket capture" android:icon="@drawable/ic_mic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+    <receiver android:name=".CaptureWidget" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/></receiver>
+    <service android:name=".PocketComplication" android:label="Pocket capture" android:icon="@drawable/ic_mic" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER" android:exported="true" android:directBootAware="true">
+      <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST"/></intent-filter>
+      <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT,ICON,LONG_TEXT"/>
+      <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0"/>
+    </service>
+    <meta-data android:name="com.google.android.wearable.standalone" android:value="true"/>
+  </application>
+</manifest>

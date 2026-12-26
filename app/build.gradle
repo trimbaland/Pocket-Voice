@@ -1,0 +1,8 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'com.ollie.pocket'
+  compileSdk 35
+  defaultConfig { applicationId 'com.ollie.pocket'; minSdk 28; targetSdk 34; versionCode 3; versionName '1.2-alpha.1' }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.google.android.gms:play-services-wearable:19.0.0'; implementation 'androidx.wear.watchface:watchface-complications-data-source:1.2.1' }

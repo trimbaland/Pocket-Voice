@@ -1,0 +1,2 @@
+package com.google.android.gms.wearable;
+public class PutDataMapRequest{private final String path;private final DataMap data=new DataMap();private PutDataMapRequest(String p){path=p;}public static PutDataMapRequest create(String p){return new PutDataMapRequest(p);}public DataMap getDataMap(){return data;}public PutDataRequest asPutDataRequest(){return new PutDataRequest(new DataItem(path,data));}}

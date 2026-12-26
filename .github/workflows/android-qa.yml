@@ -1,0 +1,61 @@
+name: Pocket Android & regression QA
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Android SDK 35
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Classifier regression and holdout reports
+        run: |
+          mkdir -p qa/build/organizer qa/build/results
+          javac -d qa/build/organizer app/src/main/java/com/ollie/pocket/Organizer.java qa/test/{OrganizerTest,CorpusTest}.java
+          java -cp qa/build/organizer com.ollie.pocket.OrganizerTest
+          java -cp qa/build/organizer com.ollie.pocket.CorpusTest qa/test/corpus.tsv >qa/build/results/classifier.csv
+          java -cp qa/build/organizer com.ollie.pocket.CorpusTest qa/test/holdout.tsv >qa/build/results/holdout.csv
+      - name: Native repository and transfer protocol tests (mocked Android/Wear Data Layer)
+        run: |
+          curl --fail --silent --show-error --location https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o qa/json.jar
+          mkdir -p qa/build/native
+          javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener}.java qa/test/NativeLogicTestV11.java
+          java -cp qa/build/native:qa/json.jar com.ollie.pocket.NativeLogicTestV11 | tee qa/build/results/native.tsv
+      - name: Build APK using Android Gradle plugin
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Upload QA results and CI debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-ci
+          path: |
+            qa/build/results/
+            app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+  web-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix qa/dom --ignore-scripts --no-audit
+      - run: |
+          mkdir -p qa/build/results
+          node qa/test/WebQa.mjs >qa/build/results/web.tsv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-web-baseline
+          path: qa/build/results/web.tsv

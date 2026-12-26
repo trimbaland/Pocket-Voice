@@ -1,0 +1,1 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"><shortcut android:shortcutId="capture" android:enabled="true" android:icon="@drawable/ic_mic" android:shortcutShortLabel="@string/capture"><intent android:action="android.intent.action.VIEW" android:targetPackage="com.ollie.pocket" android:targetClass="com.ollie.pocket.CaptureActivity"/></shortcut></shortcuts>

@@ -1,0 +1,31 @@
+id	segment	transcript	expected_category	expected_kind	expected_title
+H01	holdout	What if a widget could show my weekly reading progress	Ideas	Idea	
+H02	holdout	I ought to take the bins out tonight	Personal	Task	
+H03	holdout	Finish the weekend itinerary	Personal	Task	
+H04	holdout	I have a brilliant new idea for a puzzle game	Ideas	Idea	
+H05	holdout	Don't forget the passports on Sunday	Tasks	Task	
+H06	holdout	My sister needs the car on Monday	Personal	Note	
+H07	holdout	Email the results for the experiment	Work	Task	
+H08	holdout	We need to fix the bug in checkout	Work	Task	
+H09	holdout	Had a really good workout today	Personal	Note	
+H10	holdout	I want to create a small app to help with sewing	Ideas	Idea	
+H11	holdout	Schedule a chat with the nursery	Personal	Task	
+H12	holdout	My spouse asked me to buy diapers	Personal	Task	
+H13	holdout	The release went smoothly	Work	Note	
+H14	holdout	Make a note that I have already booked the dentist	Personal	Note	
+H15	holdout	I must remember to water the plants	Personal	Task	
+H16	holdout	Check the latest work metrics	Work	Task	
+H17	holdout	I should message my sister about next weekend	Personal	Task	
+H18	holdout	Idea for a simpler client registration flow	Work	Idea	
+H19	holdout	Take the parcel to the post office	Tasks	Task	
+H20	holdout	What about an interactive aquarium experience	Ideas	Idea	
+H21	holdout	Acuérdate de pagar el alquiler	Tasks	Task	
+H22	holdout	Quiero diseñar una esfera de reloj	Ideas	Idea	
+H23	holdout	Hay que comprar pañales	Personal	Task	
+H24	holdout	Nota de trabajo sobre la retención mensual	Work	Note	
+H25	holdout	Llamar a la compañía de seguros	Tasks	Task	
+H26	holdout	No hace falta reservar otra habitación	Personal	Note	
+H27	holdout	Idea para crear un asistente de cocina	Ideas	Idea	
+H28	holdout	El sprint ha terminado	Work	Note	
+H29	holdout	Remind me que tengo que pagar la factura	Tasks	Task	
+H30	holdout	La cena fue fantástica	Inbox	Note	

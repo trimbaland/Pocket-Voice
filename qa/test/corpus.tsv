@@ -1,0 +1,71 @@
+id	segment	transcript	expected_category	expected_kind	expected_title
+01	core	Make a note that I want to make a fashion app	Ideas	Idea	Make a fashion app
+02	core	Remind me to email the manager about the roadmap	Work	Task	Email the manager about the roadmap
+03	core	I need to buy milk	Tasks	Task	Buy milk
+04	core	Remember to book a child's nursery appointment	Personal	Task	Book a child's nursery appointment
+05	core	A photo of the sunset was lovely	Inbox	Note	
+06	core	I want to build a new weather app	Ideas	Idea	Build a new weather app
+07	core	For work I want to build an onboarding prototype	Work	Idea	
+08	core	Call the dentist tomorrow	Personal	Task	
+09	core	Book a restaurant for my partner	Personal	Task	
+10	core	Send an email to the hotel	Tasks	Task	
+11	core	Follow up with the client	Work	Task	
+12	core	Note to self create a watch face	Ideas	Idea	
+13	core	Make a note about a new card game concept	Ideas	Idea	
+14	core	Check if the pharmacy has my prescription	Tasks	Task	
+15	core	I need to finish the roadmap	Work	Task	
+16	core	Buy a birthday card for my child	Personal	Task	
+17	core	Pay the electricity bill	Tasks	Task	
+18	core	I want to make a game about a castle	Ideas	Idea	
+19	core	Discuss retention with a colleague tomorrow	Work	Task	
+20	core	Remember to renew the travel insurance	Tasks	Task	
+21	core	The nursery said painting went well today	Personal	Note	
+22	core	I need to clean the garage before Monday	Tasks	Task	
+23	core	Look into cheaper train tickets	Tasks	Task	
+24	core	Draft a proposal for the next sprint	Work	Task	
+25	core	Make a note that the meeting was cancelled	Work	Note	
+26	core	Idea for an app that tracks books	Ideas	Idea	
+27	core	Tell my partner we need to order more pet food	Personal	Task	
+28	core	Organise my photos from the weekend	Personal	Task	
+29	core	Change the battery in the car key	Tasks	Task	
+30	core	Ask a colleague to review the checklist	Work	Task	
+31	core	Schedule time for the gym next week	Personal	Task	
+32	core	Maybe we could build a tool for comparing recipes	Ideas	Idea	
+33	core	The work presentation went brilliantly	Work	Note	
+34	core	Add a note: I enjoyed the meal	Inbox	Note	
+35	core	Cancel the old subscription	Tasks	Task	
+36	messy	Uh so I was thinking maybe an app that makes shopping easier	Ideas	Idea	
+37	messy	We should do something with the activation funnel next month	Work	Idea	
+38	messy	I've got to ring the nursery in the morning	Personal	Task	
+39	messy	My partner said the child is doing well	Personal	Note	
+40	messy	Can you put something down for me to pick up some bread	Tasks	Task	
+41	messy	Work idea build a client referral tool	Work	Idea	
+42	messy	The client portal is not working as expected	Work	Note	
+43	messy	I want to make sure I pay the car insurance	Tasks	Task	
+44	messy	I don't need to buy milk anymore	Tasks	Note	
+45	messy	Remember that the meeting was cancelled	Work	Note	
+46	messy	Work on the personal recipe app tonight	Ideas	Task	
+47	messy	Make a shopping list app for home groceries	Ideas	Idea	
+48	messy	My child needs to get a coat tomorrow	Personal	Task	
+49	messy	Email my partner about my travel plans	Personal	Task	
+50	messy	I have an idea for redesigning the client dashboard	Work	Idea	
+51	messy	Make a note that I should fix the bathroom tap	Personal	Task	
+52	messy	Need printer ink	Tasks	Task	
+53	messy	Maybe create a home gardening app	Ideas	Idea	
+54	messy	I'd love to design a wardrobe planner	Ideas	Idea	
+55	messy	Research what the next virtual location should be	Ideas	Task	
+56	messy	Got to phone the insurance company	Tasks	Task	
+57	messy	Send the project update to my manager	Work	Task	
+58	messy	I need to build a new website for a client	Work	Task	
+59	messy	Book a holiday to the mountains	Personal	Task	
+60	messy	Note to self: don't forget to get the car MOT	Tasks	Task	
+61	spanish	Recuérdame comprar leche	Tasks	Task	
+62	spanish	Apunta que quiero crear una aplicación de moda	Ideas	Idea	
+63	spanish	Tengo que llamar a la guardería	Personal	Task	
+64	spanish	Idea para mejorar la próxima reunión	Work	Idea	
+65	spanish	Comprar entradas para el museo	Tasks	Task	
+66	spanish	Recordar que la reunión se ha cancelado	Work	Note	
+67	spanish	Hoy la familia está muy contenta	Personal	Note	
+68	spanish	Quiero crear un juego de cartas	Ideas	Idea	
+69	spanish	Please note que tengo que llamar al médico	Personal	Task	
+70	spanish	Remind me to recoger las llaves	Personal	Task	
