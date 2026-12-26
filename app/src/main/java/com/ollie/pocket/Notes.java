@@ -16,7 +16,7 @@ final class Notes {
   if(!validId(id)||original==null||original.trim().isEmpty()||original.length()>MAX_TRANSCRIPT)throw new IllegalArgumentException("Invalid or oversized note");
   Organizer.Result r=Organizer.organize(original);
   JSONObject n=new JSONObject();
-  set(n,"id",id);set(n,"original",original);set(n,"title",r.title());set(n,"category",r.category());set(n,"kind",r.kind());set(n,"source",source);set(n,"created",when);set(n,"updated",when);set(n,"done",false);set(n,"deleted",false);set(n,"sync",source.equals("Watch")?"Waiting for phone":"Saved on phone");set(n,"treatment","Offline");return n;
+  set(n,"id",id);set(n,"original",original);set(n,"title",r.title());set(n,"category",r.category());set(n,"kind",r.kind());set(n,"review",r.review());set(n,"source",source);set(n,"created",when);set(n,"updated",when);set(n,"done",false);set(n,"deleted",false);set(n,"sync",source.equals("Watch")?"Waiting for phone":"Saved on phone");set(n,"treatment","Offline");return n;
  }
  static synchronized JSONArray all(Context c){
   String raw=prefs(c).getString("notes","[]");

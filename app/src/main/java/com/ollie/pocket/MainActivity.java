@@ -30,10 +30,10 @@ public class MainActivity extends Activity {
   if(watch){getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);watchUi();Notes.retry(this);}
   else {phoneUi();AiCleanup.pending(this);}
   if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,new IntentFilter(Notes.ACTION),Context.RECEIVER_NOT_EXPORTED);else registerReceiver(receiver,new IntentFilter(Notes.ACTION));registered=true;
-  if(state==null&&Boolean.TRUE.equals(getIntent().getBooleanExtra("capture",false)))root.postDelayed(this::speak,180);
+
  }
- @Override public void onNewIntent(Intent i){super.onNewIntent(i);if(i.getBooleanExtra("capture",false))speak();}
- @Override public void onResume(){super.onResume();NoteListener.reconcile(this);if(watch)Notes.retry(this);else if(list!=null)refresh();}
+ @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);}
+ @Override public void onResume(){super.onResume();NoteListener.reconcile(this);AudioSync.retry(this,false);if(watch){Notes.retry(this);watchUi();}else if(list!=null)refresh();}
  @Override public void onDestroy(){if(registered)unregisterReceiver(receiver);super.onDestroy();}
  GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
   gap(root,6);TextView tap=t("Tap to speak",13,TEXT,true);tap.setGravity(Gravity.CENTER);root.addView(tap);
   gap(root,6);
   TextView status=t(waiting>0?waiting+" waiting for phone":last!=null?last.optString("sync","Saved"):"Ready to capture",11,waiting>0?0xfff4cb87:MUTED,false);status.setGravity(Gravity.CENTER);root.addView(status);
+  LinearLayout links=row();TextView recordings=t("Recordings",12,MINT,true);recordings.setGravity(Gravity.CENTER);recordings.setPadding(0,dp(6),0,dp(4));recordings.setOnClickListener(v->recordings());recordings.setFocusable(true);links.addView(recordings,new LinearLayout.LayoutParams(0,-2,1));TextView quick=t("Dictate",12,MINT,true);quick.setGravity(Gravity.CENTER);quick.setPadding(0,dp(6),0,dp(4));quick.setOnClickListener(v->dictate());quick.setFocusable(true);links.addView(quick,new LinearLayout.LayoutParams(0,-2,1));root.addView(links);
   if(last!=null){TextView history=t("History · "+a.length(),11,MINT,true);history.setGravity(Gravity.CENTER);history.setPadding(0,dp(5),0,0);history.setOnClickListener(v->watchHistory());root.addView(history);}
  
  }
@@ -67,8 +68,9 @@ public class MainActivity extends Activity {
   gap(root,20);
   LinearLayout hero=row();hero.setPadding(dp(15),dp(15),dp(15),dp(15));hero.setBackground(bg(PANEL,24));
   FrameLayout circle=new FrameLayout(this);circle.setBackground(bg(MINT,50));ImageView mic=new ImageView(this);mic.setImageResource(R.drawable.ic_mic);mic.setColorFilter(BG);circle.addView(mic,new FrameLayout.LayoutParams(dp(27),dp(27),Gravity.CENTER));hero.addView(circle,new LinearLayout.LayoutParams(dp(62),dp(62)));
-  LinearLayout copy=col();copy.setPadding(dp(14),0,0,0);copy.addView(t("New voice note",19,TEXT,true));copy.addView(t("Say anything. We’ll organise it.",13,MUTED,false));hero.addView(copy,new LinearLayout.LayoutParams(0,-2,1));hero.setOnClickListener(v->speak());hero.setContentDescription("New voice note");hero.setFocusable(true);root.addView(hero);
-  gap(root,9);LinearLayout actions=row();TextView type=button("Type a note",MINT,PANEL,this::manual);actions.addView(type,new LinearLayout.LayoutParams(0,-2,1));TextView archive=button("Show completed",MUTED,PANEL,()->{completed=!completed;phoneUi();});archive.setText(completed?"Show active":"Show completed");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(0,-2,1);ap.leftMargin=dp(8);actions.addView(archive,ap);root.addView(actions);
+  LinearLayout copy=col();copy.setPadding(dp(14),0,0,0);copy.addView(t("New voice note",19,TEXT,true));copy.addView(t("Record now. Transcribe when ready.",13,MUTED,false));hero.addView(copy,new LinearLayout.LayoutParams(0,-2,1));hero.setOnClickListener(v->speak());hero.setContentDescription("New voice note");hero.setFocusable(true);root.addView(hero);
+  gap(root,9);LinearLayout actions=row();TextView type=button("Type / dictate",MINT,PANEL,()->new AlertDialog.Builder(this).setItems(new String[]{"Type a note","Quick dictation (no audio backup)"},(d,i)->{if(i==0)manual();else dictate();}).show());actions.addView(type,new LinearLayout.LayoutParams(0,-2,1));TextView archive=button("Show completed",MUTED,PANEL,()->{completed=!completed;phoneUi();});archive.setText(completed?"Show active":"Show completed");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(0,-2,1);ap.leftMargin=dp(8);actions.addView(archive,ap);root.addView(actions);
+  marginAdd(root,button("Recordings",MINT,PANEL,this::recordings),8);
   gap(root,18);
   search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setTextSize(15);search.setPadding(dp(14),dp(9),dp(14),dp(9));search.setBackground(bg(PANEL,14));search.setHint("Search notes");search.setText(query);root.addView(search,new LinearLayout.LayoutParams(-1,-2));
   gap(root,12);
@@ -84,7 +86,7 @@ public class MainActivity extends Activity {
   if(notes.isEmpty()){LinearLayout empty=col();empty.setGravity(Gravity.CENTER);empty.setPadding(dp(16),dp(36),dp(16),dp(30));empty.addView(t(completed?"Nothing completed yet":"A little room for ideas",20,TEXT,true));gap(empty,8);TextView sub=t(query.isEmpty()?"Your captured thoughts will appear here.":"No matching notes.",14,MUTED,false);sub.setGravity(Gravity.CENTER);empty.addView(sub);list.addView(empty);return;}
   for(JSONObject n:notes){
    LinearLayout card=col();card.setPadding(dp(15),dp(14),dp(15),dp(14));card.setBackground(bg(PANEL,18));
-   LinearLayout top=row();String cat=n.optString("category","Inbox");TextView label=t(cat.toUpperCase(Locale.ROOT)+"  ·  "+n.optString("kind","Note"),11,catColor(cat),true);top.addView(label,new LinearLayout.LayoutParams(0,-2,1));String date=new SimpleDateFormat("d MMM · HH:mm",Locale.UK).format(new Date(n.optLong("created")));top.addView(t(date,11,MUTED,false));card.addView(top);gap(card,7);
+   LinearLayout top=row();String cat=n.optString("category","Inbox");TextView label=t(cat.toUpperCase(Locale.ROOT)+"  ·  "+n.optString("kind","Note"),11,catColor(cat),true);top.addView(label,new LinearLayout.LayoutParams(0,-2,1));String date=new SimpleDateFormat("d MMM · HH:mm",Locale.UK).format(new Date(n.optLong("created")));top.addView(t(date,11,MUTED,false));card.addView(top);if(n.optBoolean("review"))card.addView(t("Check category",11,0xfff4cb87,true));gap(card,7);
    TextView title=t(n.optString("title"),18,TEXT,true);card.addView(title);
    String raw=n.optString("original");if(!raw.equalsIgnoreCase(n.optString("title"))){gap(card,5);TextView original=t(raw,13,MUTED,false);original.setMaxLines(2);original.setEllipsize(TextUtils.TruncateAt.END);card.addView(original);}
    gap(card,11);LinearLayout footer=row();footer.addView(t(n.optString("source")+"  ·  "+("AI".equals(n.optString("treatment"))?"AI organised":"Saved"),12,MUTED,false),new LinearLayout.LayoutParams(0,-2,1));footer.addView(button(completed?"Restore":"Done",MINT,0xff24374a,()->{Notes.update(this,n.optString("id"),latest->Notes.set(latest,"done",!completed));refresh();}));card.addView(footer);
@@ -92,7 +94,9 @@ public class MainActivity extends Activity {
   }
  }
  int catColor(String c){return switch(c){case "Ideas"->0xffc4b3ff;case "Work"->0xff8ecbff;case "Personal"->0xfff4b7cf;case "Tasks"->0xfff4cb87;default->MINT;};}
- void speak(){
+ void speak(){startActivity(new Intent(this,RecorderActivity.class));}
+ void recordings(){startActivity(new Intent(this,AudioReviewActivity.class));}
+ void dictate(){
   if(listening)return;Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_PROMPT,"Pocket · say your note");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
   try{listening=true;startActivityForResult(i,SPEECH);}catch(ActivityNotFoundException e){listening=false;Toast.makeText(this,"Speech service unavailable. Type your note instead.",Toast.LENGTH_LONG).show();manual();}
  }
@@ -102,10 +106,10 @@ public class MainActivity extends Activity {
   LinearLayout content=col();content.setPadding(dp(18),dp(4),dp(18),dp(8));content.addView(t("Title",13,MUTED,true));EditText title=new EditText(this);title.setText(n.optString("title"));content.addView(title);gap(content,8);
   content.addView(t("Category",13,MUTED,true));Spinner group=new Spinner(this);ArrayAdapter<String> cats=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Organizer.GROUPS);group.setAdapter(cats);group.setSelection(Math.max(0,Arrays.asList(Organizer.GROUPS).indexOf(n.optString("category"))));content.addView(group);gap(content,7);
   content.addView(t("Type",13,MUTED,true));String[] kinds={"Note","Idea","Task"};Spinner kind=new Spinner(this);kind.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,kinds));kind.setSelection(Math.max(0,Arrays.asList(kinds).indexOf(n.optString("kind"))));content.addView(kind);gap(content,8);content.addView(t("Original transcript",13,MUTED,true));TextView raw=t(n.optString("original"),15,TEXT,false);raw.setTextIsSelectable(true);content.addView(raw);
-  ScrollView sc=new ScrollView(this);sc.addView(content);new AlertDialog.Builder(this).setTitle("Edit note").setView(sc).setPositiveButton("Save",(a,b)->{Notes.update(this,n.optString("id"),latest->{Notes.set(latest,"title",title.getText().toString().trim().isEmpty()?latest.optString("title"):title.getText().toString().trim());Notes.set(latest,"category",group.getSelectedItem().toString());Notes.set(latest,"kind",kind.getSelectedItem().toString());Notes.set(latest,"treatment","Edited");});}).setNeutralButton("Delete",(a,b)->new AlertDialog.Builder(this).setMessage("Delete this note?").setPositiveButton("Delete",(c,d)->{Notes.update(this,n.optString("id"),latest->Notes.set(latest,"deleted",true));}).setNegativeButton("Cancel",null).show()).setNegativeButton("Cancel",null).show();
+  ScrollView sc=new ScrollView(this);sc.addView(content);new AlertDialog.Builder(this).setTitle("Edit note").setView(sc).setPositiveButton("Save",(a,b)->{Notes.update(this,n.optString("id"),latest->{Notes.set(latest,"title",title.getText().toString().trim().isEmpty()?latest.optString("title"):title.getText().toString().trim());Notes.set(latest,"category",group.getSelectedItem().toString());Notes.set(latest,"kind",kind.getSelectedItem().toString());Notes.set(latest,"treatment","Edited");Notes.set(latest,"review",false);});}).setNeutralButton("Delete",(a,b)->new AlertDialog.Builder(this).setMessage("Delete this note?").setPositiveButton("Delete",(c,d)->{Notes.update(this,n.optString("id"),latest->Notes.set(latest,"deleted",true));}).setNegativeButton("Cancel",null).show()).setNegativeButton("Cancel",null).show();
  }
  void settings(){
-  String web="Export notes (JSON)";String[] options={AiCleanup.enabled(this)?"AI cleanup · enabled":"AI cleanup · optional",web,"Import notes (JSON)","Open web inbox","Configure web inbox","Install & sync help"};
+  String web="Export transcripts (JSON)";String[] options={"AI & transcription settings",web,"Import notes (JSON)","Open web inbox","Configure web inbox","Install & sync help"};
   new AlertDialog.Builder(this).setTitle("Pocket settings").setItems(options,(d,i)->{if(i==0)aiSettings();if(i==1){Intent file=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Pocket-notes.json");startActivityForResult(file,EXPORT);}if(i==2){startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE),IMPORT);}if(i==3)openWebInbox();if(i==4)configureWebInbox();if(i==5)new AlertDialog.Builder(this).setTitle("Watch & phone").setMessage("Install the same Pocket APK on both devices. Open Pocket on your phone once, then open Pocket on your Wear OS watch and tap the microphone. Notes queue on the watch until the phone receives them. The phone inbox is local. Add the Capture widget or Quick Settings tile for faster recording.").setPositiveButton("OK",null).show();}).show();
  }
  void openWebInbox(){
@@ -125,16 +129,25 @@ public class MainActivity extends Activity {
   }));dialog.show();
  }
  void aiSettings(){
-  EditText key=new EditText(this);key.setHint("Your OpenAI API key");key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-  String msg="Offline organisation works without a key. Enable AI to send original transcripts of all offline notes, including earlier notes, to OpenAI for better titles and categories, using your own API usage. Avoid enabling this for confidential work notes. The key is encrypted on this phone. Existing originals are preserved. "+(AiCleanup.enabled(this)?"AI is currently enabled.":"AI is currently disabled.")+"\n\n"+Notes.prefs(this).getString("ai_error","");
-  new AlertDialog.Builder(this).setTitle("Optional AI cleanup").setMessage(msg).setView(key).setNegativeButton("Cancel",null).setNeutralButton(AiCleanup.enabled(this)?"Disable":"Learn more",(d,w)->{if(AiCleanup.enabled(this)){try{AiCleanup.save(this,"");}catch(Exception ignored){}}else Toast.makeText(this,"A separately billed API key is required.",Toast.LENGTH_LONG).show();})
-    .setPositiveButton(AiCleanup.enabled(this)?"Save / retry":"Enable",(d,w)->{try{if(!key.getText().toString().trim().isEmpty())AiCleanup.save(this,key.getText().toString());AiCleanup.pending(this);Toast.makeText(this,AiCleanup.enabled(this)?"AI enabled":"Enter an API key first",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"Could not store key",Toast.LENGTH_LONG).show();}}).show();
+  LinearLayout panel=col();panel.setPadding(dp(20),0,dp(20),0);
+  EditText key=new EditText(this);key.setHint(AiCleanup.hasKey(this)?"API key stored (leave blank to keep)":"Your OpenAI API key");key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);panel.addView(key);
+  CheckBox cleanup=new CheckBox(this);cleanup.setText("AI tidy-up of transcripts (including previous offline notes)");cleanup.setChecked(AiCleanup.enabled(this));panel.addView(cleanup);
+  CheckBox audio=new CheckBox(this);audio.setText("Automatically upload saved recordings for AI transcription");audio.setChecked(AudioTranscription.auto(this));panel.addView(audio);
+  panel.addView(t("Neither feature is required to record or type. Enabling either sends the selected content to OpenAI using your separately billed API key. Avoid sending confidential material. Automatic transcription also applies to existing untranscribed recordings. Uploads already started cannot be recalled.",13,TEXT,false));
+  ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Optional AI").setView(scroll).setNegativeButton("Cancel",null).setNeutralButton("Remove key",(d,w)->{try{AiCleanup.save(this,"");}catch(Exception ignored){}}).setPositiveButton("Save",null).create();
+  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{
+   if(!key.getText().toString().trim().isEmpty())AiCleanup.save(this,key.getText().toString());
+   if((cleanup.isChecked()||audio.isChecked())&&!AiCleanup.hasKey(this)){key.setError("Enter an API key first");return;}
+   if(!Notes.prefs(this).edit().putBoolean("ai_cleanup_enabled",cleanup.isChecked()).putBoolean("audio_auto",audio.isChecked()).commit())throw new IOException("Settings could not be saved");
+   AiCleanup.pending(this);AudioSync.retry(this,false);dialog.dismiss();
+  }catch(Exception e){key.setError("Could not save settings");}}));dialog.show();
  }
  @Override public void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
   if(request==SPEECH){listening=false;if(result==RESULT_OK&&data!=null){ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(words!=null&&!words.isEmpty())save(words.get(0));else Toast.makeText(this,"No speech captured",Toast.LENGTH_SHORT).show();}else Toast.makeText(this,"No note saved",Toast.LENGTH_SHORT).show();return;}
   if(result!=RESULT_OK||data==null||data.getData()==null)return;
   try{
-   if(request==EXPORT){try(OutputStream o=getContentResolver().openOutputStream(data.getData())){o.write(new JSONObject().put("version",1).put("notes",Notes.all(this)).put("recovery_raw",Notes.prefs(this).getString("recovery_raw","")).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));}Toast.makeText(this,"Backup exported",Toast.LENGTH_SHORT).show();}
+   if(request==EXPORT){try(OutputStream o=getContentResolver().openOutputStream(data.getData())){o.write(new JSONObject().put("version",1).put("notes",Notes.all(this)).put("recovery_raw",Notes.prefs(this).getString("recovery_raw","")).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));}Toast.makeText(this,"Transcript backup exported (audio is separate)",Toast.LENGTH_LONG).show();}
    if(request==IMPORT){String json;try(InputStream in=getContentResolver().openInputStream(data.getData())){byte[] b=AiCleanup.read(in,5_000_001);if(b.length>5_000_000)throw new IOException("Too large");json=new String(b,java.nio.charset.StandardCharsets.UTF_8);}JSONArray a=new JSONObject(json).getJSONArray("notes");Notes.MergeResult outcome=Notes.mergeDetailed(this,a);refresh();Toast.makeText(this,outcome.imported()+" imported · "+outcome.invalid()+" invalid · "+outcome.conflicts()+" conflicts kept unchanged",Toast.LENGTH_LONG).show();}
   }catch(Exception e){Toast.makeText(this,"Could not read or write backup",Toast.LENGTH_LONG).show();}
  }
