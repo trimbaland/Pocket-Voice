@@ -18,9 +18,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Android SDK 35
-        run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Classifier regression and holdout reports
         run: |
           mkdir -p qa/build/organizer qa/build/results
@@ -34,6 +31,11 @@ jobs:
           mkdir -p qa/build/native
           javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener}.java qa/test/NativeLogicTestV11.java
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.NativeLogicTestV11 | tee qa/build/results/native.tsv
+      - name: Provision Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+      - name: Android SDK 35
+        run: |
+          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
       - name: Build APK using Android Gradle plugin
         run: gradle --no-daemon :app:assembleDebug
       - name: Upload QA results and CI debug APK
@@ -55,7 +57,21 @@ jobs:
       - run: |
           mkdir -p qa/build/results
           node qa/test/WebQa.mjs >qa/build/results/web.tsv
+      - name: Report known failures; reject new regressions
+        run: |
+          python3 - <<'PY'
+          import csv
+          with open('qa/build/results/web.tsv') as f:
+              rows = list(csv.DictReader(f, delimiter='\t'))
+          expected = {'W09', 'W10', 'W11', 'W14', 'W15', 'U10'}
+          failed = {r['id'] for r in rows if r['result'] == 'FAIL'}
+          print('Known failing baseline:', sorted(failed & expected))
+          unexpected = failed - expected
+          if len(rows) != 27 or unexpected:
+              raise SystemExit(f'Unexpected regression or missing tests: {unexpected}, {len(rows)} rows')
+          PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: pocket-web-baseline
           path: qa/build/results/web.tsv
