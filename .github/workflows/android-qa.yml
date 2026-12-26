@@ -31,11 +31,21 @@ jobs:
           mkdir -p qa/build/native
           javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener}.java qa/test/NativeLogicTestV11.java
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.NativeLogicTestV11 | tee qa/build/results/native.tsv
-      - name: Provision Android SDK command-line tools
-        uses: android-actions/setup-android@v3
-      - name: Android SDK 35
+      - name: Locate hosted Android SDK 35
+        shell: bash
         run: |
-          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          if [[ -f "$SDK/platforms/android-35/android.jar" && -x "$SDK/build-tools/35.0.0/aapt2" ]]; then
+            echo 'Using runner-provided Android SDK 35 and build tools'
+          else
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            test -x "$MANAGER"
+            "$MANAGER" --sdk_root="$SDK" --install 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-35/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
       - name: Build APK using Android Gradle plugin
         run: gradle --no-daemon :app:assembleDebug
       - name: Upload QA results and CI debug APK
