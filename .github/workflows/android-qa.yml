@@ -19,18 +19,28 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Classifier regression and holdout reports
+        shell: bash
         run: |
           mkdir -p qa/build/organizer qa/build/results
-          javac -d qa/build/organizer app/src/main/java/com/ollie/pocket/Organizer.java qa/test/{OrganizerTest,CorpusTest}.java
+          javac -d qa/build/organizer app/src/main/java/com/ollie/pocket/Organizer.java qa/test/{OrganizerTest,CorpusTest,ClassificationSafetyTest}.java
           java -cp qa/build/organizer com.ollie.pocket.OrganizerTest
+          java -cp qa/build/organizer com.ollie.pocket.ClassificationSafetyTest | tee qa/build/results/classification-safety.tsv
           java -cp qa/build/organizer com.ollie.pocket.CorpusTest qa/test/corpus.tsv >qa/build/results/classifier.csv
           java -cp qa/build/organizer com.ollie.pocket.CorpusTest qa/test/holdout.tsv >qa/build/results/holdout.csv
+      - name: Audio filesystem recovery and integrity
+        shell: bash
+        run: |
+          mkdir -p qa/build/audio qa/build/results
+          javac -d qa/build/audio app/src/main/java/com/ollie/pocket/AudioStore.java qa/test/AudioStoreTest.java
+          java -cp qa/build/audio com.ollie.pocket.AudioStoreTest | tee qa/build/results/audio-store.tsv
       - name: Native repository and transfer protocol tests (mocked Android/Wear Data Layer)
+        shell: bash
         run: |
           curl --fail --silent --show-error --location https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o qa/json.jar
           mkdir -p qa/build/native
-          javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener}.java qa/test/NativeLogicTestV11.java
+          javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener,AudioStore,AudioSync,AudioTranscription}.java qa/test/{NativeLogicTestV11,AudioSyncTest}.java
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.NativeLogicTestV11 | tee qa/build/results/native.tsv
+          java -cp qa/build/native:qa/json.jar com.ollie.pocket.AudioSyncTest | tee qa/build/results/audio-sync.tsv
       - name: Locate hosted Android SDK 35
         shell: bash
         run: |

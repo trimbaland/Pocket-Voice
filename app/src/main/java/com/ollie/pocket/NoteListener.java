@@ -11,6 +11,7 @@ public class NoteListener extends WearableListenerService {
  }
  static void accept(Context c,DataItem item){
   boolean watch=Notes.isWatch(c);String path=item.getUri().getPath();if(path==null)return;
+  if(path.startsWith("/pocket/audio/")||path.startsWith("/pocket/audioAck/")){AudioSync.accept(c,item);return;}
   try{
    DataMap m=DataMapItem.fromDataItem(item).getDataMap();String id=m.getString("id","");String attempt=m.getString("attempt","");
    if(!Notes.validId(id))return;
