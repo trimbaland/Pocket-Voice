@@ -21,8 +21,8 @@ public final class AudioReviewActivity extends Activity {
   super.onCreate(b);watch=Notes.isWatch(this);if(b!=null)exportId=b.getString("exportId","");
   LinearLayout base=new LinearLayout(this);base.setOrientation(LinearLayout.VERTICAL);base.setPadding(dp(watch?20:16),dp(10),dp(watch?20:16),dp(10));base.setBackgroundColor(MainActivity.BG);
   TextView header=label("Recordings",watch?19:26,MainActivity.TEXT);header.setGravity(Gravity.CENTER_HORIZONTAL);base.addView(header);
-  Button back=button("Back",this::finish);base.addView(back);if(watch){base.addView(button("Retry to phone",()->{AudioSync.retry(this,false);Toast.makeText(this,"Retry queued",Toast.LENGTH_SHORT).show();}));base.addView(button("Restore to phone",()->new AlertDialog.Builder(this).setMessage("Resend all recordings to the paired phone? Existing matching recordings will not be duplicated.").setPositiveButton("Resend",(d,w)->AudioSync.retry(this,true)).setNegativeButton("Cancel",null).show()));}
-  ScrollView scroll=new ScrollView(this);list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);base.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(base);
+  list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);base.addView(list);
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(MainActivity.BG);scroll.addView(base);setContentView(scroll);
   if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,new IntentFilter(Notes.ACTION),Context.RECEIVER_NOT_EXPORTED);else registerReceiver(receiver,new IntentFilter(Notes.ACTION));registered=true;
  }
  @Override protected void onResume(){super.onResume();refresh();}
@@ -36,7 +36,7 @@ public final class AudioReviewActivity extends Activity {
   try{
    AudioStore.Scan scan=AudioSync.store(this).scan();List<AudioStore.Clip> clips=scan.clips();
    if(scan.damaged()>0)list.addView(label(scan.damaged()+" damaged recording file(s) retained for recovery.",13,0xfff4cb87));
-   if(clips.isEmpty()){list.addView(label("No saved recordings",14,MainActivity.MUTED));return;}
+   if(clips.isEmpty()){list.addView(label("No saved recordings",14,MainActivity.MUTED));list.addView(button("Back",this::finish));return;}
    list.addView(label(watch?"Recordings stay on watch until you delete them.":"Recordings stay on this phone until you delete them. Tap one to listen, transcribe, or export.",13,MainActivity.MUTED));
    String error=Notes.prefs(this).getString("audio_store_error","");if(!error.isEmpty())list.addView(label(error,12,0xfff4cb87));
    for(AudioStore.Clip clip:clips){
@@ -45,7 +45,9 @@ public final class AudioReviewActivity extends Activity {
     String title=note==null?"Voice recording":note.optString("title","Voice recording");
     Button b=button(title+"\n"+date+" · "+clip.seconds()+"s\n"+state,()->details(clip));b.setAllCaps(false);list.addView(b);
    }
-  }catch(Exception e){list.addView(label("Could not read recordings. Original files have not been deleted.",14,0xfff4cb87));}
+   if(watch){list.addView(button("Retry to phone",()->{AudioSync.retry(this,false);Toast.makeText(this,"Retry queued",Toast.LENGTH_SHORT).show();}));list.addView(button("Restore to phone",()->new AlertDialog.Builder(this).setMessage("Resend all recordings to the paired phone? Existing matching recordings will not be duplicated.").setPositiveButton("Resend",(d,w)->AudioSync.retry(this,true)).setNegativeButton("Cancel",null).show()));}
+   list.addView(button("Back",this::finish));
+  }catch(Exception e){list.addView(label("Could not read recordings. Original files have not been deleted.",14,0xfff4cb87));list.addView(button("Back",this::finish));}
  }
  private void details(AudioStore.Clip clip){
   stopPlayback();JSONObject note=Notes.get(this,clip.id());ArrayList<String> actions=new ArrayList<>();actions.add("Play recording");

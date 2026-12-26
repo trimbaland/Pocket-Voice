@@ -22,7 +22,7 @@ public class MainActivity extends Activity {
  String filter="All",query="";
  boolean completed=false;
  LinearLayout root, list;
- EditText search;
+ EditText search; TextView recordingsButton;
  BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){if(watch)watchUi();else if(list!=null)refresh();}};
  int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
  @Override public void onCreate(Bundle state){
@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
  void marginAdd(LinearLayout l,View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(top);l.addView(v,p);}
  void base(){root=col();root.setBackgroundColor(BG);setContentView(root);}
  void watchUi(){
-  base();root.setGravity(Gravity.CENTER);root.setPadding(dp(25),dp(14),dp(25),dp(14));
+  root=col();root.setBackgroundColor(BG);root.setGravity(Gravity.CENTER);root.setPadding(dp(24),dp(12),dp(24),dp(12));ScrollView watchScroll=new ScrollView(this);watchScroll.setFillViewport(true);watchScroll.setBackgroundColor(BG);watchScroll.addView(root);setContentView(watchScroll);
   JSONArray a=Notes.all(this);int waiting=0;JSONObject last=null;for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);if(n==null)continue;if("Waiting for phone".equals(n.optString("sync")))waiting++;if(last==null||n.optLong("created")>last.optLong("created"))last=n;}
   TextView name=t("POCKET",11,MINT,true);name.setGravity(Gravity.CENTER);root.addView(name);
   gap(root,7);
@@ -52,8 +52,10 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(72),dp(72));p.gravity=Gravity.CENTER;root.addView(circle,p);circle.setContentDescription("Record voice note");circle.setOnClickListener(v->speak());circle.setFocusable(true);
   gap(root,6);TextView tap=t("Tap to speak",13,TEXT,true);tap.setGravity(Gravity.CENTER);root.addView(tap);
   gap(root,6);
-  TextView status=t(waiting>0?waiting+" waiting for phone":last!=null?last.optString("sync","Saved"):"Ready to capture",11,waiting>0?0xfff4cb87:MUTED,false);status.setGravity(Gravity.CENTER);root.addView(status);
-  LinearLayout links=row();TextView recordings=t("Recordings",12,MINT,true);recordings.setGravity(Gravity.CENTER);recordings.setPadding(0,dp(6),0,dp(4));recordings.setOnClickListener(v->recordings());recordings.setFocusable(true);links.addView(recordings,new LinearLayout.LayoutParams(0,-2,1));TextView quick=t("Dictate",12,MINT,true);quick.setGravity(Gravity.CENTER);quick.setPadding(0,dp(6),0,dp(4));quick.setOnClickListener(v->dictate());quick.setFocusable(true);links.addView(quick,new LinearLayout.LayoutParams(0,-2,1));root.addView(links);
+  int audioWaiting=0,audioTotal=0;try{for(AudioStore.Clip clip:AudioSync.store(this).list()){audioTotal++;if(!AudioSync.delivered(this,clip.id()))audioWaiting++;}}catch(Exception ignored){}
+  int pending=waiting+audioWaiting;String captureState=pending>0?pending+" waiting for phone":audioTotal>0?"Audio saved on watch":last!=null?last.optString("sync","Saved"):"Ready to capture";
+  TextView status=t(captureState,11,pending>0?0xfff4cb87:MUTED,false);status.setGravity(Gravity.CENTER);root.addView(status);
+  LinearLayout links=row();TextView recordings=t("Recordings",12,MINT,true);recordings.setGravity(Gravity.CENTER);recordings.setMinHeight(dp(40));recordings.setPadding(0,dp(8),0,dp(8));recordings.setOnClickListener(v->recordings());recordings.setFocusable(true);links.addView(recordings,new LinearLayout.LayoutParams(0,-2,1));TextView quick=t("Dictate",12,MINT,true);quick.setGravity(Gravity.CENTER);quick.setMinHeight(dp(40));quick.setPadding(0,dp(8),0,dp(8));quick.setOnClickListener(v->dictate());quick.setFocusable(true);links.addView(quick,new LinearLayout.LayoutParams(0,-2,1));root.addView(links);
   if(last!=null){TextView history=t("History · "+a.length(),11,MINT,true);history.setGravity(Gravity.CENTER);history.setPadding(0,dp(5),0,0);history.setOnClickListener(v->watchHistory());root.addView(history);}
  
  }
@@ -70,7 +72,7 @@ public class MainActivity extends Activity {
   FrameLayout circle=new FrameLayout(this);circle.setBackground(bg(MINT,50));ImageView mic=new ImageView(this);mic.setImageResource(R.drawable.ic_mic);mic.setColorFilter(BG);circle.addView(mic,new FrameLayout.LayoutParams(dp(27),dp(27),Gravity.CENTER));hero.addView(circle,new LinearLayout.LayoutParams(dp(62),dp(62)));
   LinearLayout copy=col();copy.setPadding(dp(14),0,0,0);copy.addView(t("New voice note",19,TEXT,true));copy.addView(t("Record now. Transcribe when ready.",13,MUTED,false));hero.addView(copy,new LinearLayout.LayoutParams(0,-2,1));hero.setOnClickListener(v->speak());hero.setContentDescription("New voice note");hero.setFocusable(true);root.addView(hero);
   gap(root,9);LinearLayout actions=row();TextView type=button("Type / dictate",MINT,PANEL,()->new AlertDialog.Builder(this).setItems(new String[]{"Type a note","Quick dictation (no audio backup)"},(d,i)->{if(i==0)manual();else dictate();}).show());actions.addView(type,new LinearLayout.LayoutParams(0,-2,1));TextView archive=button("Show completed",MUTED,PANEL,()->{completed=!completed;phoneUi();});archive.setText(completed?"Show active":"Show completed");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(0,-2,1);ap.leftMargin=dp(8);actions.addView(archive,ap);root.addView(actions);
-  marginAdd(root,button("Recordings",MINT,PANEL,this::recordings),8);
+  recordingsButton=button("Recordings",MINT,PANEL,this::recordings);marginAdd(root,recordingsButton,8);
   gap(root,18);
   search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setTextSize(15);search.setPadding(dp(14),dp(9),dp(14),dp(9));search.setBackground(bg(PANEL,14));search.setHint("Search notes");search.setText(query);root.addView(search,new LinearLayout.LayoutParams(-1,-2));
   gap(root,12);
@@ -80,6 +82,7 @@ public class MainActivity extends Activity {
  }
  void refresh(){
   if(list==null)return;list.removeAllViews();JSONArray a=Notes.all(this);ArrayList<JSONObject> notes=new ArrayList<>();
+  if(recordingsButton!=null){try{HashSet<String> ids=new HashSet<>();for(int i=0;i<a.length();i++){JSONObject item=a.optJSONObject(i);if(item!=null)ids.add(item.optString("id"));}AudioStore.Scan scan=AudioSync.store(this).scan();int pendingAudio=0;for(AudioStore.Clip c:scan.clips())if(!ids.contains(c.id()))pendingAudio++;recordingsButton.setText(pendingAudio>0?"Recordings · "+pendingAudio+" awaiting transcript":"Recordings · "+scan.clips().size()+" saved");if(scan.damaged()>0)recordingsButton.setText("Recordings · check saved audio");}catch(Exception e){recordingsButton.setText("Recordings · check saved audio");}}
   for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);if(n==null||n.optBoolean("deleted")||n.optBoolean("done")!=completed)continue;if(!filter.equals("All")&&!filter.equals(n.optString("category"))&&!(filter.equals("Ideas")&&n.optString("kind").equals("Idea"))&&!(filter.equals("Tasks")&&n.optString("kind").equals("Task")))continue;String hay=(n.optString("title")+" "+n.optString("original")).toLowerCase(Locale.ROOT);if(!hay.contains(query.toLowerCase(Locale.ROOT).trim()))continue;notes.add(n);}
   notes.sort((a1,b)->Long.compare(b.optLong("created"),a1.optLong("created")));
   String warning=Notes.prefs(this).getString("storage_warning","");if(!warning.isEmpty()){list.addView(t(warning,13,0xfff4cb87,true));gap(list,8);}TextView count=t(notes.size()+" "+(completed?"completed":"saved")+(notes.size()==1?" note":" notes"),14,MUTED,true);list.addView(count);gap(list,8);
