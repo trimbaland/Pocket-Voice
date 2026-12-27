@@ -103,8 +103,25 @@ public class MainActivity extends Activity {
   if(listening)return;Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_PROMPT,"Pocket · say your note");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
   try{listening=true;startActivityForResult(i,SPEECH);}catch(ActivityNotFoundException e){listening=false;Toast.makeText(this,"Speech service unavailable. Type your note instead.",Toast.LENGTH_LONG).show();manual();}
  }
- void manual(){EditText input=new EditText(this);input.setHint("What’s on your mind?");input.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);input.setMinLines(watch?2:4);new AlertDialog.Builder(this).setTitle("New note").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->save(input.getText().toString())).show();}
- void save(String raw){if(raw.trim().isEmpty()){Toast.makeText(this,"Nothing captured",Toast.LENGTH_SHORT).show();return;}if(raw.length()>Notes.MAX_TRANSCRIPT){Toast.makeText(this,"Note is too long. Please split it into shorter notes.",Toast.LENGTH_LONG).show();return;}try{JSONObject n=Notes.newNote(this,raw.trim());if(!watch){AiCleanup.maybe(this,n);filter="All";query="";completed=false;phoneUi();}else watchUi();Toast.makeText(this,watch?"Saved · sending to phone":"Saved to "+n.optString("category"),Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"Could not save. Please try again.",Toast.LENGTH_LONG).show();}}
+ void manual(){manual("",null);}
+ void manual(String raw,String existingId){
+  EditText input=new EditText(this);input.setHint("What’s on your mind?");input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);input.setMinLines(watch?2:4);input.setText(raw);
+  String[] draft={existingId==null?UUID.randomUUID().toString():existingId,raw.trim()};
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("New note").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+   String text=input.getText().toString().trim();if(text.isEmpty()||text.length()>Notes.MAX_TRANSCRIPT){input.setError("Enter 1–12,000 characters");return;}
+   if(!text.equals(draft[1])){draft[0]=UUID.randomUUID().toString();draft[1]=text;}
+   if(save(text,draft[0]))dialog.dismiss();else input.setError("Not saved. Your text is still here; retry.");
+  }));dialog.show();if(existingId!=null)input.setError("Not saved. Your text is still here; retry.");
+ }
+ boolean save(String raw,String id){
+  if(raw==null||raw.trim().isEmpty()||raw.length()>Notes.MAX_TRANSCRIPT)return false;
+  JSONObject n;try{n=Notes.saveCapture(this,id,raw.trim());}catch(Exception e){return false;}
+  // Once persisted, a failed UI refresh or optional AI setup cannot imply the capture failed.
+  try{if(!watch){AiCleanup.maybe(this,n);filter="All";query="";completed=false;phoneUi();}else watchUi();}
+  catch(Exception ignored){}
+  Toast.makeText(this,watch?"Saved · sending to phone":"Saved to "+n.optString("category"),Toast.LENGTH_SHORT).show();return true;
+ }
  void reviewTranscript(JSONObject n){
   EditText field=new EditText(this);field.setMinLines(4);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setText(TranscriptReview.effective(n));
   boolean audio=false;try{audio=AudioSync.store(this).get(n.optString("id"))!=null;}catch(Exception ignored){}
@@ -156,7 +173,7 @@ public class MainActivity extends Activity {
   }catch(Exception e){key.setError("Could not save settings");}}));dialog.show();
  }
  @Override public void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
-  if(request==SPEECH){listening=false;if(result==RESULT_OK&&data!=null){ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(words!=null&&!words.isEmpty())save(words.get(0));else Toast.makeText(this,"No speech captured",Toast.LENGTH_SHORT).show();}else Toast.makeText(this,"No note saved",Toast.LENGTH_SHORT).show();return;}
+  if(request==SPEECH){listening=false;if(result==RESULT_OK&&data!=null){ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(words!=null&&!words.isEmpty()&&words.get(0)!=null&&!words.get(0).trim().isEmpty()){String id=UUID.randomUUID().toString();if(!save(words.get(0),id))manual(words.get(0),id);}else Toast.makeText(this,"No speech captured",Toast.LENGTH_SHORT).show();}else Toast.makeText(this,"No note saved",Toast.LENGTH_SHORT).show();return;}
   if(result!=RESULT_OK||data==null||data.getData()==null)return;
   try{
    if(request==EXPORT){try(OutputStream o=getContentResolver().openOutputStream(data.getData())){o.write(new JSONObject().put("version",1).put("notes",Notes.all(this)).put("recovery_raw",Notes.prefs(this).getString("recovery_raw","")).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));}Toast.makeText(this,"Transcript backup exported (audio is separate)",Toast.LENGTH_LONG).show();}

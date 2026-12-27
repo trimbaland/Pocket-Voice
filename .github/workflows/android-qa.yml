@@ -70,7 +70,7 @@ jobs:
             app/build/outputs/apk/phone/debug/app-phone-debug.apk
             app/build/outputs/apk/watch/debug/app-watch-debug.apk
           if-no-files-found: error
-  web-baseline:
+  web-regression:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -81,23 +81,21 @@ jobs:
       - run: |
           mkdir -p qa/build/results
           node qa/test/WebQa.mjs >qa/build/results/web.tsv
-      - name: Report known failures; reject new regressions
+      - name: Gate all web regression journeys
         run: |
-          python3 - <<'PY'
+          python3 - <<'PYQA'
           import csv
           with open('qa/build/results/web.tsv') as f:
               rows = list(csv.DictReader(f, delimiter='\t'))
-          expected = {'W09', 'W10', 'W11', 'W14', 'W15', 'U10'}
-          failed = {r['id'] for r in rows if r['result'] == 'FAIL'}
-          print('Known failing baseline:', sorted(failed & expected))
-          unexpected = failed - expected
-          if len(rows) != 27 or unexpected:
-              raise SystemExit(f'Unexpected regression or missing tests: {unexpected}, {len(rows)} rows')
-          PY
+          failed = [r['id'] for r in rows if r['result'] != 'PASS']
+          print(f'{len(rows)} web checks; failures: {failed}')
+          if len(rows) != 41 or failed:
+              raise SystemExit('Web regression failure')
+          PYQA
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pocket-web-baseline
+          name: pocket-web-qa
           path: qa/build/results/web.tsv
 
   speech-model-smoke:
@@ -138,4 +136,43 @@ jobs:
         if: always()
         with:
           name: pocket-speech-${{ matrix.lang }}
+          path: qa/build/results/
+
+
+  speech-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lang: en
+            model: vosk-model-small-en-us-0.15
+          - lang: es
+            model: vosk-model-small-es-0.42
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install research-only desktop engines
+        run: |
+          python -m pip install vosk==0.3.45 faster-whisper==1.1.1 ctranslate2==4.5.0
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends espeak-ng
+      - name: Compare Vosk and Whisper tiny/base on matched synthetic clips
+        env:
+          MODEL: ${{ matrix.model }}
+          LANG_ID: ${{ matrix.lang }}
+        shell: bash
+        run: |
+          mkdir -p qa/build/model qa/build/results qa/build/model-java qa/build/installed
+          curl --fail --show-error --retry 2 --max-time 180 --max-filesize 78643200 "https://alphacephei.com/vosk/models/$MODEL.zip" -o qa/build/model/model.zip
+          javac -d qa/build/model-java app/src/main/java/com/ollie/pocket/{AudioStore,AudioSignal,OfflineModelStore}.java qa/test/ModelArchiveSmoke.java
+          java -cp qa/build/model-java com.ollie.pocket.ModelArchiveSmoke "$LANG_ID" qa/build/model/model.zip qa/build/installed
+          python qa/test/speech_compare.py "$LANG_ID" "qa/build/installed/$MODEL" qa/build/whisper | tee qa/build/results/comparison-$LANG_ID.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pocket-speech-comparison-${{ matrix.lang }}
           path: qa/build/results/
