@@ -1,7 +1,7 @@
 # Pocket Voice
 A lightweight voice inbox for Android phones and Wear OS watches. Capture a thought, get a transcript, and organise it into Ideas, Work, Personal, Tasks or Inbox.
 
-**Development candidate alpha 1.4-alpha.1 — not a production release.** Public source does not mean public notes.
+**Development candidate alpha 1.5-alpha.1 — not a production release.** Public source does not mean public notes.
 
 ## What works in the alpha
 - Phone: capture from the app, a thin 2×1 home-screen widget (34 dp visual capsule), or Quick Settings tile.
@@ -24,10 +24,13 @@ Run `gradle :app:assemblePhoneDebug :app:assembleWatchDebug` or see the GitHub A
 4. Check the original transcript and edit misfiled notes. In settings, optionally add a web inbox address.
 
 ## Quality gates
-Read [QA report](QA-REPORT.md) and [contributor instructions](AGENTS.md). CI checks classifying known examples and mocked persistence/transfer, builds an APK, and measures a web baseline. The independent holdout and real-device checks are explicitly not release-passing.
+Read [QA report](QA-REPORT.md) and [contributor instructions](AGENTS.md). CI checks classifying known examples and mocked persistence/transfer, builds both APKs, gates web regression tests, and explores desktop speech recognition quality. The independent holdout and real-device checks are explicitly not release-passing.
 
 ## Web prototype
 The code snapshot in `qa/v1-web` is for testing only. Its identity header relies on a trusted authenticated hosting gateway that strips client-supplied identity headers. It is **not safe to deploy directly on a public origin**. No live web service, private address, database or production notes are included. Automatic authenticated sync remains a future milestone.
 
 ## Offline speech engine
 The phone build uses Vosk Android and JNA; the watch flavor excludes both. Language models are separate fixed-version downloads from https://alphacephei.com/vosk/models (Apache 2.0 models). No automatic cloud fallback from an enabled offline mode. This alpha must be hardware-tested before release; see QA-REPORT.md.
+
+### Research and data-integrity candidate (1.5)
+Native JSON import refuses original-evidence changes, legacy correction removal, invalid chronology, and tombstone resurrection. Web QA fixture now pages through all notes, preserves offline correction/review metadata, rejects concurrent browser overwrites, retains failed capture drafts, and surfaces partial import/conflict counts. Still not an authenticated public service or a live sync implementation. A desktop experimental benchmark compares existing Vosk with Whisper tiny/base on matched generated voices in English and Spanish; candidate model weights are not added to Android or the repository. No quality claim from synthetic speech alone.

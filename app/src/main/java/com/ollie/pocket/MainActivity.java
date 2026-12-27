@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
   if(notes.isEmpty()){LinearLayout empty=col();empty.setGravity(Gravity.CENTER);empty.setPadding(dp(16),dp(36),dp(16),dp(30));empty.addView(t(completed?"Nothing completed yet":"A little room for ideas",20,TEXT,true));gap(empty,8);TextView sub=t(query.isEmpty()?"Your captured thoughts will appear here.":"No matching notes.",14,MUTED,false);sub.setGravity(Gravity.CENTER);empty.addView(sub);list.addView(empty);return;}
   for(JSONObject n:notes){
    LinearLayout card=col();card.setPadding(dp(15),dp(14),dp(15),dp(14));card.setBackground(bg(PANEL,18));
-   LinearLayout top=row();String cat=n.optString("category","Inbox");TextView label=t(cat.toUpperCase(Locale.ROOT)+"  ·  "+n.optString("kind","Note"),11,catColor(cat),true);top.addView(label,new LinearLayout.LayoutParams(0,-2,1));String date=new SimpleDateFormat("d MMM · HH:mm",Locale.UK).format(new Date(n.optLong("created")));top.addView(t(date,11,MUTED,false));card.addView(top);if(n.optBoolean("transcript_review"))card.addView(t("Review transcript · suggested "+n.optString("suggested_category","Inbox"),11,0xfff4cb87,true));else if(n.optBoolean("review"))card.addView(t("Check category",11,0xfff4cb87,true));gap(card,7);
+   LinearLayout top=row();String cat=n.optString("category","Inbox");TextView label=t(cat.toUpperCase(Locale.ROOT)+"  ·  "+n.optString("kind","Note"),11,catColor(cat),true);top.addView(label,new LinearLayout.LayoutParams(0,-2,1));String date=new SimpleDateFormat("d MMM · HH:mm",Locale.UK).format(new Date(n.optLong("created")));top.addView(t(date,11,MUTED,false));card.addView(top);if(n.optBoolean("transcript_review"))card.addView(t(n.optBoolean("suspect_transcript")?"Check transcript · unusually long or repetitive":"Review transcript · suggested "+n.optString("suggested_category","Inbox"),11,0xfff4cb87,true));else if(n.optBoolean("review"))card.addView(t("Check category",11,0xfff4cb87,true));gap(card,7);
    TextView title=t(n.optString("title"),18,TEXT,true);card.addView(title);
    String raw=TranscriptReview.effective(n);if(!raw.equalsIgnoreCase(n.optString("title"))){gap(card,5);TextView original=t(raw,13,MUTED,false);original.setMaxLines(2);original.setEllipsize(TextUtils.TruncateAt.END);card.addView(original);}
    gap(card,11);LinearLayout footer=row();footer.addView(t(n.optString("source")+"  ·  "+("AI".equals(n.optString("treatment"))?"AI organised":"Saved"),12,MUTED,false),new LinearLayout.LayoutParams(0,-2,1));footer.addView(button(n.optBoolean("transcript_review")?"Review":completed?"Restore":"Done",MINT,0xff24374a,()->{if(n.optBoolean("transcript_review"))reviewTranscript(n);else{Notes.update(this,n.optString("id"),latest->Notes.set(latest,"done",!completed));refresh();}}));card.addView(footer);
@@ -103,8 +103,25 @@ public class MainActivity extends Activity {
   if(listening)return;Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_PROMPT,"Pocket · say your note");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
   try{listening=true;startActivityForResult(i,SPEECH);}catch(ActivityNotFoundException e){listening=false;Toast.makeText(this,"Speech service unavailable. Type your note instead.",Toast.LENGTH_LONG).show();manual();}
  }
- void manual(){EditText input=new EditText(this);input.setHint("What’s on your mind?");input.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);input.setMinLines(watch?2:4);new AlertDialog.Builder(this).setTitle("New note").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->save(input.getText().toString())).show();}
- void save(String raw){if(raw.trim().isEmpty()){Toast.makeText(this,"Nothing captured",Toast.LENGTH_SHORT).show();return;}if(raw.length()>Notes.MAX_TRANSCRIPT){Toast.makeText(this,"Note is too long. Please split it into shorter notes.",Toast.LENGTH_LONG).show();return;}try{JSONObject n=Notes.newNote(this,raw.trim());if(!watch){AiCleanup.maybe(this,n);filter="All";query="";completed=false;phoneUi();}else watchUi();Toast.makeText(this,watch?"Saved · sending to phone":"Saved to "+n.optString("category"),Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"Could not save. Please try again.",Toast.LENGTH_LONG).show();}}
+ void manual(){manual("",null);}
+ void manual(String raw,String existingId){
+  EditText input=new EditText(this);input.setHint("What’s on your mind?");input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);input.setMinLines(watch?2:4);input.setText(raw);
+  String[] draft={existingId==null?UUID.randomUUID().toString():existingId,raw.trim()};
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("New note").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+   String text=input.getText().toString().trim();if(text.isEmpty()||text.length()>Notes.MAX_TRANSCRIPT){input.setError("Enter 1–12,000 characters");return;}
+   if(!text.equals(draft[1])){draft[0]=UUID.randomUUID().toString();draft[1]=text;}
+   if(save(text,draft[0]))dialog.dismiss();else input.setError("Not saved. Your text is still here; retry.");
+  }));dialog.show();if(existingId!=null)input.setError("Not saved. Your text is still here; retry.");
+ }
+ boolean save(String raw,String id){
+  if(raw==null||raw.trim().isEmpty()||raw.length()>Notes.MAX_TRANSCRIPT)return false;
+  JSONObject n;try{n=Notes.saveCapture(this,id,raw.trim());}catch(Exception e){return false;}
+  // Once persisted, a failed UI refresh or optional AI setup cannot imply the capture failed.
+  try{if(!watch){AiCleanup.maybe(this,n);filter="All";query="";completed=false;phoneUi();}else watchUi();}
+  catch(Exception ignored){}
+  Toast.makeText(this,watch?"Saved · sending to phone":"Saved to "+n.optString("category"),Toast.LENGTH_SHORT).show();return true;
+ }
  void reviewTranscript(JSONObject n){
   EditText field=new EditText(this);field.setMinLines(4);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setText(TranscriptReview.effective(n));
   boolean audio=false;try{audio=AudioSync.store(this).get(n.optString("id"))!=null;}catch(Exception ignored){}
@@ -156,7 +173,7 @@ public class MainActivity extends Activity {
   }catch(Exception e){key.setError("Could not save settings");}}));dialog.show();
  }
  @Override public void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
-  if(request==SPEECH){listening=false;if(result==RESULT_OK&&data!=null){ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(words!=null&&!words.isEmpty())save(words.get(0));else Toast.makeText(this,"No speech captured",Toast.LENGTH_SHORT).show();}else Toast.makeText(this,"No note saved",Toast.LENGTH_SHORT).show();return;}
+  if(request==SPEECH){listening=false;if(result==RESULT_OK&&data!=null){ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(words!=null&&!words.isEmpty()&&words.get(0)!=null&&!words.get(0).trim().isEmpty()){String id=UUID.randomUUID().toString();if(!save(words.get(0),id))manual(words.get(0),id);}else Toast.makeText(this,"No speech captured",Toast.LENGTH_SHORT).show();}else Toast.makeText(this,"No note saved",Toast.LENGTH_SHORT).show();return;}
   if(result!=RESULT_OK||data==null||data.getData()==null)return;
   try{
    if(request==EXPORT){try(OutputStream o=getContentResolver().openOutputStream(data.getData())){o.write(new JSONObject().put("version",1).put("notes",Notes.all(this)).put("recovery_raw",Notes.prefs(this).getString("recovery_raw","")).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));}Toast.makeText(this,"Transcript backup exported (audio is separate)",Toast.LENGTH_LONG).show();}
