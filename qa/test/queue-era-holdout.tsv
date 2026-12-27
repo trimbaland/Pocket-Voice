@@ -1,0 +1,47 @@
+id	segment	transcript	expected_category	expected_kind	expected_title
+QH01	work	Could you remind me to circulate the quarterly deck to the team	Work	Task	
+QH02	work	For work: I want to explore a different onboarding experiment	Work	Idea	
+QH03	work	The supplier approved our proposal this morning	Work	Note	
+QH04	work	Remember to prepare the figures for the board	Work	Task	
+QH05	work	Work note: the review has been postponed until next week	Work	Note	
+QH06	work	Let's try a different approach to the customer feedback process	Work	Idea	
+QH07	work	I have to update the support tickets before the standup	Work	Task	
+QH08	work	I already replied to the client	Work	Note	
+QH09	personal	I ought to call my sister this weekend	Personal	Task	
+QH10	personal	Take the dog to the vet on Tuesday	Personal	Task	
+QH11	personal	My daughter loved her first day at school	Personal	Note	
+QH12	personal	I need to arrange my mum's birthday dinner	Personal	Task	
+QH13	personal	The kitchen sink is leaking again	Personal	Note	
+QH14	personal	Personal reminder: check the family calendar	Personal	Task	
+QH15	personal	Please remember to book a hair appointment	Personal	Task	
+QH16	personal	We have already booked the holiday	Personal	Note	
+QH17	ideas	What if there was a browser extension that summarised reviews	Ideas	Idea	
+QH18	ideas	I could make a little game where the rooms change every night	Ideas	Idea	
+QH19	ideas	Imagine a website for swapping plants	Ideas	Idea	
+QH20	ideas	Brainwave: a tool that turns messy lists into itineraries	Ideas	Idea	
+QH21	ideas	I'd love to design an interactive cookbook	Ideas	Idea	
+QH22	ideas	An idea for later: make a shared library of recipes	Ideas	Idea	
+QH23	ideas	We could create a podcast about local history	Ideas	Idea	
+QH24	ideas	Please make a note to build a prototype of the budgeting tool	Ideas	Idea	
+QH25	tasks	Don't let me forget to renew my passport	Tasks	Task	
+QH26	tasks	Can you remind me to collect the parcel on Thursday	Tasks	Task	
+QH27	tasks	I've got to return the faulty headphones	Tasks	Task	
+QH28	tasks	Before Friday I need to check the train times	Tasks	Task	
+QH29	tasks	Look up the opening times of the museum	Tasks	Task	
+QH30	tasks	Remember to bring the charger	Tasks	Task	
+QH31	tasks	Need to replace the broken cable	Tasks	Task	
+QH32	tasks	Remind me to print the tickets	Tasks	Task	
+QH33	safety	I already returned the parcel	Inbox	Note	
+QH34	safety	The appointment has already happened	Personal	Note	
+QH35	safety	We don't need to send that anymore	Tasks	Note	
+QH36	safety	Note that I liked the music	Inbox	Note	
+QH37	safety	The presentation was finished yesterday	Work	Note	
+QH38	safety	The recipe turned out surprisingly well	Inbox	Note	
+QH39	spanish	Apunta que ya pagué la factura	Inbox	Note	
+QH40	spanish	Tengo que preparar las diapositivas para el trabajo	Work	Task	
+QH41	spanish	Se me ocurre una página web para compartir libros	Ideas	Idea	
+QH42	spanish	Hay que llevar al perro al veterinario	Personal	Task	
+QH43	spanish	No hace falta renovar el pasaporte	Tasks	Note	
+QH44	spanish	Mi hija está contenta en la escuela	Personal	Note	
+QH45	spanish	Recuérdame reservar los billetes	Tasks	Task	
+QH46	spanish	La reunión se terminó temprano	Work	Note	

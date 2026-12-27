@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
   namespace 'com.ollie.pocket'
   compileSdk 35
-  defaultConfig { applicationId 'com.ollie.pocket'; minSdk 28; targetSdk 34; versionCode 6; versionName '1.5-alpha.1' }
+  defaultConfig { applicationId 'com.ollie.pocket'; minSdk 28; targetSdk 34; versionCode 7; versionName '1.6-alpha.1' }
   flavorDimensions 'device'
   productFlavors {
     phone { dimension 'device'; ndk { abiFilters 'arm64-v8a' } }
@@ -15,4 +15,5 @@ dependencies {
   implementation 'androidx.wear.watchface:watchface-complications-data-source:1.2.1'
   phoneImplementation 'com.alphacephei:vosk-android:0.3.75@aar'
   phoneImplementation 'net.java.dev.jna:jna:5.18.1@aar'
+  phoneImplementation 'androidx.work:work-runtime:2.10.1'
 }

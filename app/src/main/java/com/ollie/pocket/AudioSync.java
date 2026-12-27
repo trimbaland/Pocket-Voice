@@ -17,18 +17,19 @@ final class AudioSync {
  static void changed(Context c){c.sendBroadcast(new Intent(Notes.ACTION).setPackage(c.getPackageName()));}
  static boolean delivered(Context c,String id){return "yes".equals(Notes.prefs(c).getString("audio_ack_"+id,""));}
  static void process(Context c,AudioStore.Clip clip){
-  if(Notes.isWatch(c))send(c,clip);else OfflineTranscription.route(c,clip);
+  if(Notes.isWatch(c))send(c,clip);else CaptureWork.schedule(c,clip);
   changed(c);
  }
  static void retry(Context c,boolean restore){
   Context ctx=c.getApplicationContext();EXEC.execute(()->{
    try{
+    if(!Notes.isWatch(ctx)){CaptureWork.reconcile(ctx);return;}
     List<AudioStore.Clip> clips=store(ctx).list();
     if(Notes.isWatch(ctx)&&restore){for(AudioStore.Clip clip:clips)if(!Notes.prefs(ctx).edit().putString("audio_ack_"+clip.id(),"").remove("audio_attempt_"+clip.id()).commit())throw new IOException("Cannot reset restore attempt");}
     int queued=0;
     for(AudioStore.Clip clip:clips){
      if(Notes.isWatch(ctx)){if(!delivered(ctx,clip.id())&&queued++<4)sendNow(ctx,clip);}
-     else OfflineTranscription.route(ctx,clip);
+
     }
    }catch(Exception e){Notes.prefs(ctx).edit().putString("audio_store_error","Could not access a recording. Check storage and retry.").apply();changed(ctx);}
   });
@@ -66,7 +67,7 @@ final class AudioSync {
        clip=store(ctx).get(id);
        PutDataMapRequest ack=PutDataMapRequest.create("/pocket/audioAck/"+id);DataMap a=ack.getDataMap();a.putString("id",id);a.putString("attempt",attempt);a.putString("sha",sha);
        Wearable.getDataClient(ctx).putDataItem(ack.asPutDataRequest().setUrgent());
-       OfflineTranscription.route(ctx,clip);changed(ctx);
+       CaptureWork.schedule(ctx,clip);changed(ctx);
       }catch(Exception e){Notes.prefs(ctx).edit().putString("audio_store_error","Audio transfer incomplete; watch keeps the original.").apply();changed(ctx);}
       finally{try{response.release();}finally{RECEIVING.remove(token);}}
      });
@@ -83,8 +84,9 @@ final class AudioSync {
  }
  /** Only releases the local copy. Already delivered audio stays on the paired phone. */
  static void delete(Context c,String id)throws IOException{
-  store(c).delete(id);
-  Notes.prefs(c).edit().remove("audio_ack_"+id).remove("audio_attempt_"+id).remove("audio_failure_"+id).remove("offline_failure_"+id).remove("offline_attempt_"+id).remove("audio_source_"+id).apply();
+  synchronized(Notes.class){store(c).delete(id);}
+  if(!Notes.isWatch(c))CaptureWork.cancel(c,id);
+  Notes.prefs(c).edit().remove("audio_ack_"+id).remove("audio_attempt_"+id).remove("audio_failure_"+id).remove("cloud_attempt_"+id).remove("offline_failure_"+id).remove("offline_attempt_"+id).remove("audio_source_"+id).apply();
   if(Notes.isWatch(c))Wearable.getDataClient(c).deleteDataItems(Uri.parse("wear://*/pocket/audio/"+id),DataClient.FILTER_LITERAL);
   changed(c);
  }

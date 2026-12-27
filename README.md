@@ -1,7 +1,7 @@
 # Pocket Voice
 A lightweight voice inbox for Android phones and Wear OS watches. Capture a thought, get a transcript, and organise it into Ideas, Work, Personal, Tasks or Inbox.
 
-**Development candidate alpha 1.5-alpha.1 — not a production release.** Public source does not mean public notes.
+**Development candidate alpha 1.6-alpha.1 — not a production release.** Public source does not mean public notes.
 
 ## What works in the alpha
 - Phone: capture from the app, a thin 2×1 home-screen widget (34 dp visual capsule), or Quick Settings tile.
@@ -34,3 +34,9 @@ The phone build uses Vosk Android and JNA; the watch flavor excludes both. Langu
 
 ### Research and data-integrity candidate (1.5)
 Native JSON import refuses original-evidence changes, legacy correction removal, invalid chronology, and tombstone resurrection. Web QA fixture now pages through all notes, preserves offline correction/review metadata, rejects concurrent browser overwrites, retains failed capture drafts, and surfaces partial import/conflict counts. Still not an authenticated public service or a live sync implementation. A desktop experimental benchmark compares existing Vosk with Whisper tiny/base on matched generated voices in English and Spanish; candidate model weights are not added to Android or the repository. No quality claim from synthetic speech alone.
+
+
+### Durable processing candidate (1.6)
+The phone schedules automatic eligible recordings with Android WorkManager, using recording UUID and engine as the job identity. The watch remains a lightweight recorder/transfer client, with no WorkManager or recognition runtime. An infrequent reconciliation job and app-open recovery find saved audio that did not get enqueued. Work is battery-aware; cloud work waits for network. No exact timing guarantee, no automatic cloud fallback, and no server upload by default. An unknown local inference crash or possibly billed interrupted cloud upload requires explicit retry. The original recording is retained.
+
+Local classification now distinguishes capture wrappers, creative aspirations, obligations, past actions and ambiguous contexts more carefully. This is still a small English/Spanish heuristic, not a local LLM. Optional cloud tidy-up withholds a suggestion that would turn locally non-task evidence into a task and flags the note for review. Cloud cleanup itself is still not an OS-scheduled durable job and its semantic quality is not validated. More information and release blockers are in QA-REPORT.md.

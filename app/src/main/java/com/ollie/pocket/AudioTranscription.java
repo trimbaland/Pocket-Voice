@@ -6,6 +6,7 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.BooleanSupplier;
 import org.json.JSONObject;
 
 /** Explicitly opted-in, file-based transcription. No automatic uploads by default. */
@@ -17,29 +18,47 @@ final class AudioTranscription {
  static boolean claim(String id){return RUNNING.add(id);}
  static void release(String id){RUNNING.remove(id);}
  static String failure(Context c,String id){return Notes.prefs(c).getString("audio_failure_"+id,"");}
- static void maybe(Context c,AudioStore.Clip clip,boolean explicit){
-  if(Notes.isWatch(c)||!AiCleanup.hasKey(c)||(!explicit&&(!auto(c)||!failure(c,clip.id()).isEmpty()))||Notes.get(c,clip.id())!=null||!claim(clip.id()))return;
+ static boolean permitted(Context c,boolean explicit){return !Notes.isWatch(c)&&AiCleanup.hasKey(c)&&(explicit||(auto(c)&&!OfflineTranscription.preferred(c)));}
+ static void failure(Context c,String id,String message){Notes.prefs(c).edit().putString("audio_failure_"+id,message).commit();}
+ static Future<?> maybe(Context c,AudioStore.Clip clip,boolean explicit){return maybe(c,clip,explicit,()->false);}
+ static Future<?> maybe(Context c,AudioStore.Clip clip,boolean explicit,BooleanSupplier stopped){
+  String id=clip.id();
+  if(stopped.getAsBoolean()||!permitted(c,explicit)||(!explicit&&!failure(c,id).isEmpty())||Notes.get(c,id)!=null)return null;
+  if(!explicit&&!busy(id)&&Notes.prefs(c).getBoolean("cloud_attempt_"+id,false)){
+   failure(c,id,"Previous AI upload was interrupted. Retry explicitly if you want to send it again; audio is saved.");AudioSync.changed(c);return null;
+  }
+  if(!claim(id))return null;
   Context ctx=c.getApplicationContext();AudioSync.changed(ctx);
-  EXEC.execute(()->{
-   HttpURLConnection conn=null;String id=clip.id();
+  return EXEC.submit(()->{
+   HttpURLConnection conn=null;boolean attempted=false;
    try{
-    if(!AiCleanup.hasKey(ctx)||(!explicit&&(!auto(ctx)||OfflineTranscription.preferred(ctx)))||Notes.get(ctx,id)!=null||AudioSync.store(ctx).get(id)==null)return;
-    if(!explicit&&!AudioSignal.audible(clip)){Notes.prefs(ctx).edit().putString("audio_failure_"+id,"Too quiet or short. Listen or retry explicitly.").apply();return;}
+    if(stopped.getAsBoolean()||!permitted(ctx,explicit)||Notes.get(ctx,id)!=null||AudioSync.store(ctx).get(id)==null)return;
+    if(!explicit&&!AudioSignal.audible(clip)){failure(ctx,id,"Too quiet or short. Listen or retry explicitly.");return;}
     String boundary="Pocket"+UUID.randomUUID().toString().replace("-","");
     byte[] prefix=("--"+boundary+"\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\ngpt-transcribe\r\n--"+boundary+"\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson\r\n--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"note.wav\"\r\nContent-Type: audio/wav\r\n\r\n").getBytes(StandardCharsets.UTF_8);
     byte[] suffix=("\r\n--"+boundary+"--\r\n").getBytes(StandardCharsets.UTF_8);
+    // Mark before any network I/O. If Android kills the process after the server may have
+    // received the file, do not automatically upload (or bill) it again.
+    String key=AiCleanup.key(ctx);
+    if(stopped.getAsBoolean()||!permitted(ctx,explicit)||Notes.get(ctx,id)!=null||AudioSync.store(ctx).get(id)==null)return;
+    if(!Notes.prefs(ctx).edit().putBoolean("cloud_attempt_"+id,true).commit())throw new IOException("Cannot persist upload attempt");
+    attempted=true;
     conn=(HttpURLConnection)new URL("https://api.openai.com/v1/audio/transcriptions").openConnection();
-    conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(60000);conn.setRequestMethod("POST");conn.setRequestProperty("Authorization","Bearer "+AiCleanup.key(ctx));conn.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);conn.setDoOutput(true);conn.setFixedLengthStreamingMode(prefix.length+44L+clip.bytes()+suffix.length);
+    conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(60000);conn.setRequestMethod("POST");conn.setRequestProperty("Authorization","Bearer "+key);conn.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);conn.setDoOutput(true);conn.setFixedLengthStreamingMode(prefix.length+44L+clip.bytes()+suffix.length);
+    if(stopped.getAsBoolean()||!permitted(ctx,explicit)){failure(ctx,id,"AI upload paused. Retry explicitly; audio is saved.");return;}
     try(OutputStream out=conn.getOutputStream()){out.write(prefix);AudioStore.wav(clip,out);out.write(suffix);}
     int status=conn.getResponseCode();if(status!=200)throw new IOException("Transcription returned HTTP "+status);
     String response;try(InputStream in=conn.getInputStream()){response=new String(AiCleanup.read(in,1_000_001),StandardCharsets.UTF_8);}
     String transcript=new JSONObject(response).optString("text","").trim();
     if(transcript.isEmpty()||transcript.length()>Notes.MAX_TRANSCRIPT)throw new IOException("Empty or oversized transcript");
     // Disabling permission during a request cannot undo its upload, but prevents accepting the result.
-    if(!AiCleanup.hasKey(ctx)||(!explicit&&!auto(ctx)))return;
-    if(AudioSync.store(ctx).get(id)!=null)saveText(ctx,clip,transcript,"Cloud",false);
-    Notes.prefs(ctx).edit().remove("audio_failure_"+id).apply();
-   }catch(Exception e){Notes.prefs(ctx).edit().putString("audio_failure_"+id,"Transcription unavailable. Original recording saved; retry when ready.").apply();}
+    if(stopped.getAsBoolean()||!permitted(ctx,explicit)){failure(ctx,id,"AI upload interrupted or permission changed. Retry explicitly; audio is saved.");return;}
+    if(AudioSync.store(ctx).get(id)!=null){
+     boolean saved=saveText(ctx,clip,transcript,"Cloud",false);
+     if(!saved&&Notes.get(ctx,id)==null&&AudioSync.store(ctx).get(id)!=null)throw new IOException("Could not save result");
+    }
+    Notes.prefs(ctx).edit().remove("audio_failure_"+id).remove("cloud_attempt_"+id).commit();
+   }catch(Exception e){if(attempted||!stopped.getAsBoolean())failure(ctx,id,"Transcription unavailable. Original recording saved; retry explicitly when ready.");}
    finally{if(conn!=null)conn.disconnect();release(id);AudioSync.changed(ctx);}
   });
  }
@@ -49,6 +68,7 @@ final class AudioTranscription {
   JSONObject note;
   synchronized(Notes.class){
    if(Notes.get(ctx,clip.id())!=null)return false;
+   try{if(AudioSync.store(ctx).get(clip.id())==null)return false;}catch(IOException e){throw new IllegalStateException("Recording storage unavailable",e);}
    note=Notes.make(clip.id(),raw,Notes.prefs(ctx).getString("audio_source_"+clip.id(),"Phone"),clip.created());Notes.set(note,"sync","Saved on phone");Notes.set(note,"transcription",engine);if(review)Notes.set(note,"review",true);boolean suspicious=!"Manual".equals(engine)&&TranscriptReview.suspicious(raw,clip.bytes());if(suspicious)Notes.set(note,"suspect_transcript",true);if("On-device".equals(engine)||suspicious)TranscriptReview.pending(note);Notes.put(ctx,note);
   }
   if(!note.optBoolean("transcript_review"))AiCleanup.maybe(ctx,note);AudioSync.changed(ctx);return true;
