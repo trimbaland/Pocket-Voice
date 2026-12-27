@@ -70,6 +70,13 @@ public class DataSafetyQa {
   JSONArray many=new JSONArray();for(int i=0;i<500;i++)many.put(Notes.make(UUID.randomUUID().toString(),"word ".repeat(2300),"Phone",System.currentTimeMillis()));
   Context big=new Context(),bigTo=new Context();Notes.mergeDetailed(big,many);byte[] large=Backup.json(big,null);
   check("D21",large.length>5_000_000&&restore(bigTo,large).notes().imported()==500,"Exports above the old 5 MB limit can be restored ("+large.length/1000000+" MB)");
+  // Erased means the audio too
+  Context gone=new Context();AudioStore.Clip said=clip(gone,9);AudioTranscription.saveText(gone,said,"Something private");byte[] before=backup(gone);
+  Notes.update(gone,said.id(),x->Notes.set(x,"deleted",true));AudioSync.delete(gone,said.id());Notes.erase(gone,List.of(said.id()));
+  Backup.Restored none=restore(gone,before);check("D26",AudioSync.store(gone).get(said.id())==null&&none.recordings()==0&&none.failed()==0,"An old backup cannot bring back the audio of an erased note");
+  Context w2=new Context(true);AudioStore.Clip wc=clip(w2,10);AudioSync.send(w2,wc);until(()->w2.dataClient.sent.size()==1);
+  Notes.put(gone,new JSONObject().put("id",wc.id()).put("original","").put("title","").put("deleted",true).put("erased",true));int g=gone.dataClient.sent.size();NoteListener.accept(gone,w2.dataClient.sent.get(0));
+  check("D27",gone.dataClient.sent.size()==g+1&&AudioSync.store(gone).get(wc.id())==null,"A watch resend cannot bring back the audio of an erased note");
   // Search and editing
   String hay=NoteSearch.haystack(text);
   check("D22",NoteSearch.matches(hay,"reunion")&&NoteSearch.matches(hay,"EQUIPO reunión")&&!NoteSearch.matches(hay,"equipo dentista")&&NoteSearch.matches(hay,"  "),"Search ignores accents, case and word order");

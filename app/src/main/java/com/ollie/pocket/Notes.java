@@ -71,6 +71,7 @@ final class Notes {
   for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);if(n!=null&&n.optBoolean("deleted")&&!n.optBoolean("erased"))out.add(n);}
   out.sort((x,y)->Long.compare(y.optLong("updated"),x.optLong("updated")));return out;
  }
+ static boolean erased(Context c,String id){JSONObject n=get(c,id);return n!=null&&n.optBoolean("erased");}
  /** Explicit, irreversible erase of already deleted notes. A blank marker keeps the ID, so a late
   * watch delivery or an old backup cannot bring the note back. */
  static synchronized int erase(Context c,Collection<String> ids){

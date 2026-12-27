@@ -135,3 +135,23 @@ Hosted 1.6-alpha.1 run 52088667948: all seven jobs passed, including real Androi
 
 ### 1.6-alpha.2 — explicit voice filing
 Prefix commands in English and Spanish make category choice deterministic when the captured text is accurate. 23 curated text tests cover routing, empty/malformed/partial commands, note/task distinction and refusal of conflicting AI output. Two additional queue integration tests (28 total) confirm that the fake recognizer's explicit route still waits in Inbox until user confirmation, and that confirmation preserves evidence. The 70/70 known regression, 17/30 untouched legacy evaluation, and 46/46 same-author synthetic corpus remain unchanged. No model or web capture classifier change. This is a practical fallback, not an independent routing quality result or proof that noisy speech will be correctly recognised. Hosted alpha.2 build required before handover.
+
+## 1.7-alpha.1 — critical review: data safety, visibility and first Android runtime tests
+
+Defects reproduced against 1.6-alpha.2 before fixing:
+
+| Defect | 1.6 | 1.7 |
+|---|---|---|
+| Reopening the watch app with 200 delivered notes | 200 full-store commits and UI rebuilds | 0 |
+| Recording deleted on the phone, watch receipt not yet processed | Returned on next open | Stays deleted |
+| Deleted note text | Kept and exported indefinitely, no recovery or erase | Recently deleted: restore or erase |
+| Text export over 5 MB | Exported, then refused on import | Restorable up to 32 MB, refused at export beyond that |
+
+Also corrected by code review: a typed draft was lost by tapping outside the dialog or rotating; the recorder could start the microphone when Android rebuilt its screen; the two-minute limit ended a recording without explanation; recordings without a transcript were invisible in the inbox; typed and dictated text could not be corrected.
+
+- Data safety: 27/27 (`DataSafetyQa`, real files and JSON, mocked Android/Wear). All earlier suites unchanged; N05 now expects the receipt to be deleted too.
+- **First execution on Android**: 9/9 journeys on an Android 14 x86_64 emulator (`qa/device/run.sh`): draft survival, record to inbox, rebuilt recorder stays silent, edit/delete/recover/erase, backup round trip, 2,000 notes, two-minute limit, scheduled offline transcription with the real model, 48 dp targets. The emulator uses an x86_64 build, never the ARM64 APK.
+- 2,000-note inbox reload on that emulator: 969 ms to 323 ms. Still on the UI thread.
+- The real on-device engine heard synthetic “Remind me to call the client on Monday” as “remind me to call that lie on it's on monday”. **Offline accuracy remains the main product blocker.** Review-before-filing is still necessary.
+
+Not tested: any physical phone or watch, the watch build at runtime, a real microphone with speech, Data Layer transport, widget/tile/complication, battery use, signed upgrades. Emulator screenshots are uploaded as a CI artifact and have not been visually reviewed. The classifier and its holdout (17/30) are unchanged.

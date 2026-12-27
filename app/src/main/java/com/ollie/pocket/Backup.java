@@ -79,6 +79,7 @@ final class Backup {
    while((e=zip.getNextEntry())!=null){
     String name=e.getName();if(!name.startsWith(AUDIO)||!name.endsWith(".wav"))continue;
     JSONObject info=audio.remove(name.substring(AUDIO.length(),name.length()-4));if(info==null)continue;
+    if(Notes.erased(c,info.optString("id")))continue;// the user erased this for good
     try{if(recording(c,store,info,zip))added++;else existing++;}
     catch(ZipException|EOFException damaged){throw damaged;}
     catch(IOException|IllegalArgumentException one){failed++;}

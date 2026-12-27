@@ -57,6 +57,7 @@ final class AudioSync {
     long bytes=map.getLong("bytes",0);Asset asset=map.getAsset("pcm");if(asset==null||bytes<=0||bytes>AudioStore.MAX_BYTES||(bytes&1)!=0)return;
     // Already received: acknowledge again without re-reading the asset. This also stops a recording the
     // user deleted here from returning while the watch has not yet seen the receipt.
+    if(Notes.erased(ctx,id)){acknowledge(ctx,id,attempt,sha);return;}
     if(attempt.equals(Notes.prefs(ctx).getString("audio_received_"+id,""))&&(store(ctx).get(id)!=null||"yes".equals(Notes.prefs(ctx).getString("audio_deleted_"+id,"")))){acknowledge(ctx,id,attempt,sha);return;}
     String token=id+"/"+attempt;if(!RECEIVING.add(token))return;
     Wearable.getDataClient(ctx).getFdForAsset(asset).addOnSuccessListener(response->{
