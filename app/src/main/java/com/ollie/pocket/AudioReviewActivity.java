@@ -41,11 +41,11 @@ public final class AudioReviewActivity extends Activity {
    list.addView(label(watch?"Recordings stay on watch until you delete them.":"Recordings stay on this phone until you delete them. Tap one to listen, transcribe, or export.",13,MainActivity.MUTED));
    String scheduleError=Notes.prefs(this).getString("audio_schedule_error","");if(!watch&&!scheduleError.isEmpty())list.addView(label(scheduleError,12,0xfff4cb87));
    String error=Notes.prefs(this).getString("audio_store_error","");if(!error.isEmpty())list.addView(label(error,12,0xfff4cb87));
+   HashMap<String,JSONObject> notes=new HashMap<>();org.json.JSONArray all=Notes.all(this);for(int i=0;i<all.length();i++){JSONObject n=all.optJSONObject(i);if(n!=null)notes.put(n.optString("id"),n);}
    for(AudioStore.Clip clip:clips){
-    JSONObject note=Notes.get(this,clip.id());String state=watch?(AudioSync.delivered(this,clip.id())?"Delivered":"Waiting for phone"):note!=null?(note.optBoolean("deleted")?"Transcript deleted":note.optBoolean("transcript_review")?"Review transcript":"Transcribed"):AudioTranscription.busy(clip.id())?"Transcribing…":(AudioTranscription.failure(this,clip.id()).isEmpty()&&OfflineTranscription.failure(this,clip.id()).isEmpty())?(TranscriptionQueue.mode(this)!=TranscriptionQueue.Mode.NONE?"Waiting for automatic transcription":"Awaiting transcript"):"Needs retry";
+    JSONObject note=notes.get(clip.id());String state=watch?(AudioSync.delivered(this,clip.id())?"Delivered":"Waiting for phone"):note!=null?(note.optBoolean("deleted")?"Transcript deleted":note.optBoolean("transcript_review")?"Review transcript":"Transcribed"):TranscriptionQueue.status(this,clip.id());
     String date=new SimpleDateFormat("d MMM · HH:mm",Locale.UK).format(new Date(clip.created()));
     String title=note==null?"Voice recording":note.optString("title","Voice recording");
-    if(!watch&&note==null&&!AudioTranscription.busy(clip.id())){String err=OfflineTranscription.readableFailure(this,clip.id());if(err.isEmpty())err=AudioTranscription.failure(this,clip.id());if(!err.isEmpty())state=err;}
     Button b=button(title+"\n"+date+" · "+clip.seconds()+"s\n"+state,()->details(clip));b.setAllCaps(false);list.addView(b);
    }
    if(!watch&&TranscriptionQueue.mode(this)!=TranscriptionQueue.Mode.NONE)list.addView(button("Check queued recordings",()->{AudioSync.retry(this,false);refresh();}));
@@ -79,12 +79,12 @@ public final class AudioReviewActivity extends Activity {
  private void correct(AudioStore.Clip clip){
   JSONObject note=Notes.get(this,clip.id());if(note==null||note.optBoolean("deleted"))return;
   EditText field=new EditText(this);field.setMinLines(4);field.setText(TranscriptReview.effective(note));field.setSelection(field.getText().length());
-  AlertDialog d=new AlertDialog.Builder(this).setTitle("Confirm or correct transcript").setMessage("Check the words against the recording. Saving will refile this note from the confirmed text. The original recognition and audio are retained.").setView(field).setPositiveButton("Confirm & organise",null).setNeutralButton("Listen",(a,b)->play(clip)).setNegativeButton("Cancel",null).create();
+  AlertDialog d=new AlertDialog.Builder(this).setTitle("Confirm or correct transcript").setMessage("Check the words against the recording. Saving will refile this note from the confirmed text. The original recognition and audio are retained.").setView(field).setPositiveButton("Confirm & organise",null).setNeutralButton("Listen",(a,b)->play(clip)).setNegativeButton("Cancel",null).create();d.setCanceledOnTouchOutside(false);
   d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String raw=field.getText().toString();try{if(!TranscriptReview.confirm(this,clip.id(),raw)){field.setError("Note is no longer available");return;}d.dismiss();refresh();}catch(Exception e){field.setError("Enter 1–12,000 characters; recording retained");}}));d.show();
  }
  private void manual(AudioStore.Clip clip){
   EditText field=new EditText(this);field.setMinLines(3);field.setHint("Enter the words from this recording");
-  AlertDialog d=new AlertDialog.Builder(this).setTitle("Add transcript").setView(field).setPositiveButton("Save",null).setNegativeButton("Cancel",null).create();
+  AlertDialog d=new AlertDialog.Builder(this).setTitle("Add transcript").setView(field).setPositiveButton("Save",null).setNegativeButton("Cancel",null).create();d.setCanceledOnTouchOutside(false);
   d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String raw=field.getText().toString().trim();if(raw.isEmpty()||raw.length()>Notes.MAX_TRANSCRIPT){field.setError("Enter 1–12,000 characters");return;}try{if(!AudioTranscription.saveText(this,clip,raw))Toast.makeText(this,"Recording unavailable or a transcript already exists",Toast.LENGTH_LONG).show();d.dismiss();refresh();}catch(Exception e){field.setError("Could not save; audio is still here");}}));d.show();
  }
  private void play(AudioStore.Clip clip){

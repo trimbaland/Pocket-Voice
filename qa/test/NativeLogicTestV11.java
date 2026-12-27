@@ -23,7 +23,7 @@ public class NativeLogicTestV11 {
   NoteListener.accept(phone,payload);
   test("N04","Duplicate delivery is idempotent",Notes.all(phone).length()==1,"Same ID delivered twice; one row");
   NoteListener.accept(watch,last(phone));
-  test("N05","Ack marks watch delivered",Notes.get(watch,id).getString("sync").equals("Delivered")&&watch.dataClient.deletes.size()==1,"Acknowledgement processed and data item delete requested");
+  test("N05","Ack marks watch delivered",Notes.get(watch,id).getString("sync").equals("Delivered")&&watch.dataClient.deletes.contains("wear://*/pocket/note/"+id),"Acknowledgement processed and data item delete requested");
   int before=watch.dataClient.sent.size();Notes.retry(watch);
   test("N06","No resending delivered note",watch.dataClient.sent.size()==before,"Retry skipped delivered record");
   watch.dataClient.fail=true;JSONObject second=Notes.newNote(watch,"Call dentist");watch.dataClient.fail=false;

@@ -27,8 +27,11 @@ public class NoteListener extends WearableListenerService {
     JSONObject n=Notes.get(c,id);
     if(n==null||!n.optString("attempt","").equals(attempt))return;
     String error=m.getString("error","");
-    Notes.set(n,"sync",error.isEmpty()?"Delivered":"Needs attention");Notes.put(c,n);
+    String state=error.isEmpty()?"Delivered":"Needs attention";
+    // Receipts are replayed on every app open. Only the first one may rewrite the store and redraw.
+    if(!state.equals(n.optString("sync"))){Notes.set(n,"sync",state);Notes.put(c,n);}
     Wearable.getDataClient(c).deleteDataItems(Uri.parse("wear://*/pocket/note/"+id),DataClient.FILTER_LITERAL);
+    Wearable.getDataClient(c).deleteDataItems(Uri.parse("wear://*"+path),DataClient.FILTER_LITERAL);
    }
   }catch(Exception ignored){}
  }

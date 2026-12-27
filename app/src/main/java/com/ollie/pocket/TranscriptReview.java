@@ -28,6 +28,11 @@ final class TranscriptReview {
   Notes.set(note,"suggested_category",note.optString("category","Inbox"));Notes.set(note,"suggested_kind",note.optString("kind","Note"));
   Notes.set(note,"category","Inbox");Notes.set(note,"kind","Note");Notes.set(note,"review",true);
  }
+ /** A text fix from the editor. The captured original is kept; filing choices are not recomputed. */
+ static void correct(JSONObject note,String input){
+  String text=input==null?"":input.trim();if(text.isEmpty()||text.length()>Notes.MAX_TRANSCRIPT)throw new IllegalArgumentException("Invalid transcript");
+  Notes.set(note,"corrected",text.equals(note.optString("original").trim())?"":text);
+ }
  static boolean confirm(Context c,String id,String input){
   String raw=input==null?"":input.trim();if(raw.isEmpty()||raw.length()>Notes.MAX_TRANSCRIPT)throw new IllegalArgumentException("Invalid transcript");
   synchronized(Notes.class){
