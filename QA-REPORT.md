@@ -69,3 +69,20 @@ Implemented a foreground-only 16 kHz, mono, signed PCM recorder with a two-minut
 - No hardware testing yet. Confirm Watch 7 round-screen layout, permission flow, microphone/speaker, reconnect and asset delivery, launcher shortcut, dynamic text, and tap targets. Watch/phone must use same signing certificate. CI debug package cannot update an owner-signed build.
 - Classification remains weak, and the optional remote AI model has not been evaluated. Do not claim production reliability.
 - No web changes. Public source does not include credentials, real recordings, or deployment identity configuration.
+
+## 1.4-alpha.1 — offline transcription candidate
+
+Goal: no recurring transcription fee or API key. Watch captures and sends the same durable audio to the phone; the ARM64 phone build includes Vosk, with a one-time separate download for English or Spanish. The watch build has no Vosk/JNA native libraries. Both variants retain the same application ID, version code and require the same signing certificate.
+
+The installer fetches fixed versioned HTTPS model archives from the official model provider; validates size, root, entry paths, required files, and atomically publishes a ready directory. Model checksum pinning will be added after the official archive bytes have been verified by the CI smoke. Do not treat the initial candidate as a security-reviewed production model updater. An incomplete/failed download never deletes recordings or replaces a ready model. Cancel and storage failures are handled. The engine is optional and separate from any user-consented cloud AI tidy-up.
+
+Local QA (production Java logic, no physical hardware or real credentials):
+- 22/22 offline setup/routing/signal tests passed. These use synthetic ZIP structures/PCM, a deterministic fake recognizer, and Android/Wear stubs; **not real speech accuracy**.
+- 21/21 existing native storage/transfer mocks and 12/12 audio transfer mocks passed.
+- Real Android SDK Java compilation of watch variant passed. Phone variant must pass Gradle with real Vosk/JNA.
+- Classification unchanged: 69/70 development and 15/30 prior holdout. This is still a major quality problem; local speech recognition inaccuracies compound classification errors.
+- CI additionally downloads real speech model weights, runs the same archive installer, evaluates four synthetic eSpeak phrases per language and silence using desktop Vosk. This is a smoke and descriptive word-error-rate check, not a human/Android quality score. CI results pending.
+
+Failure journeys: missing configured model must not trigger automatic cloud fallback; no mic/speech provider is silently invoked for saved audio; low signal is held with a retry option (not a speech detector); empty recognition keeps audio without a fabricated note; local and cloud jobs share an exclusive ID claim; a manual transcript wins over a late automated response; interrupted or cancelled setup leaves notes untouched.
+
+Release blockers: real Galaxy phone and watch tests for audio permissions, capture, transfer/retries, actual Android Vosk inference speed/memory/accuracy with realistic accents, language switching, long notes, storage use, loud noise and silence. Models are monolingual and confidence is not calibrated; low-confidence text is marked for review. Offline mode uses no remote audio upload, but separately enabled cloud text tidy-up can still send transcribed text. Existing manual web sync and six web baseline failures remain unchanged. No general free offline text LLM is bundled.

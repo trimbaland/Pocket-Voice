@@ -1,0 +1,102 @@
+package com.ollie.pocket;
+
+import android.content.Context;
+import java.io.*;
+import java.net.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** Single phone-side worker, so models are never removed during recognition/installation. */
+final class OfflineTranscription {
+ private static final ExecutorService EXEC=Executors.newSingleThreadExecutor();
+ private static volatile String installing="",progress="";
+ private static final AtomicBoolean CANCEL=new AtomicBoolean();
+ static boolean supported(Context c){return !Notes.isWatch(c)&&OfflineEngine.supported();}
+ static OfflineModelStore models(Context c)throws IOException{return new OfflineModelStore(new File(c.getFilesDir(),"speech-models"));}
+ static OfflineModelStore.Language selected(Context c){return OfflineModelStore.Language.byId(Notes.prefs(c).getString("offline_language",""));}
+ // The preference remains authoritative even if the configured model is missing: never silently switch to cloud.
+ static boolean preferred(Context c){return supported(c)&&selected(c)!=null&&Notes.prefs(c).getBoolean("offline_auto",false);}
+ static boolean ready(Context c,OfflineModelStore.Language l){try{return supported(c)&&models(c).ready(l);}catch(Exception e){return false;}}
+ static String status(){return progress;}
+ static boolean installing(){return !installing.isEmpty();}
+ static String failure(Context c,String id){return Notes.prefs(c).getString("offline_failure_"+id,"");}
+ static void choose(Context c,OfflineModelStore.Language lang,boolean auto)throws IOException{
+  if(!supported(c)||lang==null||!ready(c,lang))throw new IOException("Download a language first");
+  if(!Notes.prefs(c).edit().putString("offline_language",lang.id).putBoolean("offline_auto",auto).commit())throw new IOException("Could not save setting");
+  if(auto){android.content.SharedPreferences.Editor failures=Notes.prefs(c).edit();for(AudioStore.Clip clip:AudioSync.store(c).list())failures.remove("offline_failure_"+clip.id());failures.apply();}
+  AudioSync.changed(c);if(auto)AudioSync.retry(c,false);
+ }
+ static void disable(Context c)throws IOException{
+  if(!Notes.prefs(c).edit().putBoolean("offline_auto",false).commit())throw new IOException("Could not save setting");
+  AudioSync.changed(c);
+ }
+ static synchronized void download(Context context,OfflineModelStore.Language lang){
+  if(!supported(context)||lang==null||installing())return;
+  Context c=context.getApplicationContext();installing=lang.id;progress="Preparing "+lang.label+"…";CANCEL.set(false);AudioSync.changed(c);
+  EXEC.execute(()->{
+   HttpURLConnection conn=null;
+   try{
+    OfflineModelStore model=models(c);
+    // Previous process may have been killed during installation. Staging is never a ready model.
+    File base=new File(c.getFilesDir(),"speech-models");File[] abandoned=base.listFiles((d,n)->n.startsWith("model-install-"));
+    if(abandoned!=null)for(File f:abandoned)OfflineModelStore.removeTree(f);
+    if(!model.ready(lang)){
+     conn=(HttpURLConnection)new URL(lang.url()).openConnection();
+     conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(20000);conn.setReadTimeout(30000);conn.setRequestMethod("GET");
+     if(conn.getResponseCode()!=200)throw new IOException("Download unavailable");
+     long expected=conn.getContentLengthLong();long[] last={-1};
+     try(InputStream in=conn.getInputStream()){
+      model.install(lang,in,expected,(bytes,total)->{
+       if(CANCEL.get())throw new InterruptedIOException("Cancelled");
+       long mb=bytes/(1024*1024);if(mb!=last[0]){last[0]=mb;progress="Downloading "+lang.label+" · "+mb+" MB"+(total>0?" / "+((total+1048575)/1048576)+" MB":"");AudioSync.changed(c);}
+      });
+     }
+    }
+    if(CANCEL.get())throw new InterruptedIOException("Cancelled");
+    choose(c,lang,true);progress=lang.label+" installed and selected. Pending recordings will transcribe offline.";
+   }catch(Exception e){progress=CANCEL.get()?"Download cancelled. Recordings unaffected.":"Could not install "+lang.label+". Check connection/storage and retry. Recordings unaffected.";}
+   finally{if(conn!=null)conn.disconnect();installing="";AudioSync.changed(c);}
+  });
+ }
+ static void cancelDownload(){CANCEL.set(true);}
+ static synchronized void remove(Context context,OfflineModelStore.Language lang){
+  if(!supported(context)||lang==null||installing())return;
+  Context c=context.getApplicationContext();installing=lang.id;progress="Removing language…";AudioSync.changed(c);
+  EXEC.execute(()->{try{
+   // Keep offline preference when deleting selected model: missing model must not trigger cloud fallback.
+   models(c).remove(lang);progress=lang.label+" model removed. Audio unaffected.";
+  }catch(Exception e){progress="Could not remove model.";}finally{installing="";AudioSync.changed(c);}});
+ }
+ /** Route automatic work to one engine, no hidden fallback. */
+ static void route(Context c,AudioStore.Clip clip){
+  if(Notes.isWatch(c))return;
+  if(preferred(c)){maybe(c,clip,selected(c),false);}
+  else AudioTranscription.maybe(c,clip,false);
+ }
+ static void maybe(Context context,AudioStore.Clip clip,OfflineModelStore.Language lang,boolean explicit){
+  if(!supported(context)||lang==null||Notes.get(context,clip.id())!=null)return;
+  String id=clip.id(),prior=failure(context,id);
+  if(!explicit&&(!preferred(context)||(!prior.isEmpty()&&prior.startsWith(lang.id+":"))))return;
+  if(!ready(context,lang)){
+   Notes.prefs(context).edit().putString("offline_failure_"+id,lang.id+":Download the "+lang.label+" model to transcribe.").apply();AudioSync.changed(context);return;
+  }
+  if(!AudioTranscription.claim(id))return;
+  Context c=context.getApplicationContext();AudioSync.changed(c);
+  EXEC.execute(()->{
+   try{
+    if(Notes.get(c,id)!=null||AudioSync.store(c).get(id)==null||(!explicit&&(!preferred(c)||selected(c)!=lang)))return;
+    if(!ready(c,lang))throw new IOException("Model unavailable");
+    if(!explicit&&!AudioSignal.audible(clip)){error(c,id,lang,"Too quiet or short. Listen to the recording or retry explicitly.");return;}
+    OfflineEngine.Result got=OfflineEngine.transcribe(models(c).dir(lang),clip);
+    String transcript=got.text().trim();
+    if(transcript.isEmpty()||transcript.length()>Notes.MAX_TRANSCRIPT){error(c,id,lang,"No usable words recognised. Listen or enter a transcript.");return;}
+    if(!explicit&&(!preferred(c)||selected(c)!=lang))return;
+    if(AudioSync.store(c).get(id)!=null)AudioTranscription.saveText(c,clip,transcript,"On-device",got.confidence()<0.80);
+    Notes.prefs(c).edit().remove("offline_failure_"+id).remove("audio_failure_"+id).apply();
+   }catch(LinkageError|Exception e){error(c,id,lang,"Offline transcription failed. Original audio saved; retry or choose another method.");}
+   finally{AudioTranscription.release(id);AudioSync.changed(c);}
+  });
+ }
+ private static void error(Context c,String id,OfflineModelStore.Language l,String msg){Notes.prefs(c).edit().putString("offline_failure_"+id,l.id+":"+msg).apply();}
+ static String readableFailure(Context c,String id){String s=failure(c,id);int colon=s.indexOf(':');return colon<0?s:s.substring(colon+1);}
+}

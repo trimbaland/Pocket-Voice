@@ -36,13 +36,15 @@ public final class AudioReviewActivity extends Activity {
   try{
    AudioStore.Scan scan=AudioSync.store(this).scan();List<AudioStore.Clip> clips=scan.clips();
    if(scan.damaged()>0)list.addView(label(scan.damaged()+" damaged recording file(s) retained for recovery.",13,0xfff4cb87));
+   if(!watch&&OfflineTranscription.supported(this)){OfflineModelStore.Language selected=OfflineTranscription.selected(this);boolean ready=OfflineTranscription.ready(this,selected);list.addView(button(ready?"Offline transcription · "+selected.label:"Set up free offline transcription",()->startActivity(new Intent(this,OfflineSettingsActivity.class))));}
    if(clips.isEmpty()){list.addView(label("No saved recordings",14,MainActivity.MUTED));list.addView(button("Back",this::finish));return;}
    list.addView(label(watch?"Recordings stay on watch until you delete them.":"Recordings stay on this phone until you delete them. Tap one to listen, transcribe, or export.",13,MainActivity.MUTED));
    String error=Notes.prefs(this).getString("audio_store_error","");if(!error.isEmpty())list.addView(label(error,12,0xfff4cb87));
    for(AudioStore.Clip clip:clips){
-    JSONObject note=Notes.get(this,clip.id());String state=watch?(AudioSync.delivered(this,clip.id())?"Delivered":"Waiting for phone"):note!=null?(note.optBoolean("deleted")?"Transcript deleted":"Transcribed"):AudioTranscription.busy(clip.id())?"Transcribing…":AudioTranscription.failure(this,clip.id()).isEmpty()?"Awaiting transcript":"Needs retry";
+    JSONObject note=Notes.get(this,clip.id());String state=watch?(AudioSync.delivered(this,clip.id())?"Delivered":"Waiting for phone"):note!=null?(note.optBoolean("deleted")?"Transcript deleted":"Transcribed"):AudioTranscription.busy(clip.id())?"Transcribing…":(AudioTranscription.failure(this,clip.id()).isEmpty()&&OfflineTranscription.failure(this,clip.id()).isEmpty())?"Awaiting transcript":"Needs retry";
     String date=new SimpleDateFormat("d MMM · HH:mm",Locale.UK).format(new Date(clip.created()));
     String title=note==null?"Voice recording":note.optString("title","Voice recording");
+    if(!watch&&note==null&&!AudioTranscription.busy(clip.id())){String err=OfflineTranscription.readableFailure(this,clip.id());if(err.isEmpty())err=AudioTranscription.failure(this,clip.id());if(!err.isEmpty())state=err;}
     Button b=button(title+"\n"+date+" · "+clip.seconds()+"s\n"+state,()->details(clip));b.setAllCaps(false);list.addView(b);
    }
    if(watch){list.addView(button("Retry to phone",()->{AudioSync.retry(this,false);Toast.makeText(this,"Retry queued",Toast.LENGTH_SHORT).show();}));list.addView(button("Restore to phone",()->new AlertDialog.Builder(this).setMessage("Resend all recordings to the paired phone? Existing matching recordings will not be duplicated.").setPositiveButton("Resend",(d,w)->AudioSync.retry(this,true)).setNegativeButton("Cancel",null).show()));}
@@ -51,12 +53,14 @@ public final class AudioReviewActivity extends Activity {
  }
  private void details(AudioStore.Clip clip){
   stopPlayback();JSONObject note=Notes.get(this,clip.id());ArrayList<String> actions=new ArrayList<>();actions.add("Play recording");
-  if(!watch&&note==null){actions.add("Transcribe with AI");actions.add("Enter transcript manually");}
+  if(!watch&&note==null){if(OfflineTranscription.supported(this)){for(OfflineModelStore.Language lang:OfflineModelStore.Language.values())if(OfflineTranscription.ready(this,lang))actions.add("Transcribe offline · "+lang.label);actions.add("Offline transcription setup");}actions.add("Transcribe with AI");actions.add("Enter transcript manually");}
   if(!watch)actions.add("Export WAV");
   if(watch&&!AudioSync.delivered(this,clip.id()))actions.add("Retry to phone");
   actions.add("Delete local recording");
   AlertDialog d=new AlertDialog.Builder(this).setTitle("Voice recording · "+clip.seconds()+"s").setItems(actions.toArray(new String[0]),(dialog,i)->{
-   switch(actions.get(i)){
+   String action=actions.get(i);if(action.startsWith("Transcribe offline · ")){for(OfflineModelStore.Language lang:OfflineModelStore.Language.values())if(action.endsWith("· "+lang.label)){OfflineTranscription.maybe(this,clip,lang,true);refresh();return;}}
+   switch(action){
+    case "Offline transcription setup":startActivity(new Intent(this,OfflineSettingsActivity.class));break;
     case "Play recording":play(clip);break;
     case "Transcribe with AI":
      if(!AiCleanup.hasKey(this)){new AlertDialog.Builder(this).setMessage("Add your OpenAI API key in Pocket settings. The recording is safely stored. You can also enter a transcript manually.").setPositiveButton("OK",null).show();break;}
