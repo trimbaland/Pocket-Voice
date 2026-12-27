@@ -76,4 +76,5 @@ print("Non-speech:", {n: {"vosk": old[n], "whisper": whisper[n][0], "confidence"
 for n, t, _ in clips[:4]: print(f"\nSAID    {t.lower()}\nVOSK    {old[n]}\nWHISPER {whisper[n][0]}")
 worst = max(clips, key=lambda c: errors(words(c[1]), words(whisper[c[0]][0])) / max(1, len(words(c[1]))))
 print(f"\nWhisper's worst clip\nSAID    {worst[1].lower()}\nHEARD   {whisper[worst[0]][0]}")
+if any(whisper[n][0] for n, _, _ in quiet): raise SystemExit("Whisper invented words for a recording without speech")
 if result["clean"][1] >= result["clean"][0]: raise SystemExit("Whisper is not better than Vosk; do not offer it as the more accurate engine")

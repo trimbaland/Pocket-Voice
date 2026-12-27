@@ -155,3 +155,20 @@ Also corrected by code review: a typed draft was lost by tapping outside the dia
 - The real on-device engine heard synthetic “Remind me to call the client on Monday” as “remind me to call that lie on it's on monday”. **Offline accuracy remains the main product blocker.** Review-before-filing is still necessary.
 
 Not tested: any physical phone or watch, the watch build at runtime, a real microphone with speech, Data Layer transport, widget/tile/complication, battery use, signed upgrades. Emulator screenshots are uploaded as a CI artifact and have not been visually reviewed. The classifier and its holdout (17/30) are unchanged.
+
+## 1.8-alpha.1 — Whisper trial for English
+
+Same production native code and model as the phone, run on a desktop against 73 public recordings of people reading aloud (LibriSpeech excerpts, 1,150 words, 481 s), scored identically for both engines:
+
+| | Vosk small | Whisper base.en q5_1 |
+|---|---:|---:|
+| Word errors, clean | 14.7% | **9.6%** |
+| Word errors, with 10 dB noise added | 32.8% | **18.5%** |
+| Clips with no error, clean / noisy | 19 / 3 | 26 / 14 |
+
+- Audiobook reading is not dictation. This compares engines; it does not predict accuracy for a given person, accent or phone. Neither model was tuned on it.
+- Desktop speed: 130 s for 481 s of speech, loading the model again for every clip. **Phone speed, memory and battery are unmeasured.**
+- Whisper invented “you” for pure silence at 0.21 confidence; the least certain of the 146 human clips scored 0.56. Results under 0.35 are now rejected. Based on three non-speech samples, so this reduces invented text rather than ruling it out.
+- Runs end to end on the Android 14 emulator through the real scheduled job. Machine text still waits for review.
+- Whisper adds punctuation, so “File under Work. Call the client” is now recognised as a filing command. Classifier results are otherwise unchanged (70/70, 17/30, 46/46).
+- The ARM64 library is compiled in CI but has never been executed; the emulator uses an x86_64 build. A physical phone test is the next gate.

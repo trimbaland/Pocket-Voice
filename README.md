@@ -1,7 +1,7 @@
 # Pocket Voice
 A lightweight voice inbox for Android phones and Wear OS watches. Capture a thought, get a transcript, and organise it into Ideas, Work, Personal, Tasks or Inbox.
 
-**Development candidate alpha 1.7-alpha.1 — not a production release.** Public source does not mean public notes.
+**Development candidate alpha 1.8-alpha.1 — not a production release.** Public source does not mean public notes.
 
 ## What works in the alpha
 - Phone: capture from the app, a thin 2×1 home-screen widget (34 dp visual capsule), or Quick Settings tile.
@@ -32,6 +32,8 @@ Read [QA report](QA-REPORT.md) and [contributor instructions](AGENTS.md). CI che
 The code snapshot in `qa/v1-web` is for testing only. Its identity header relies on a trusted authenticated hosting gateway that strips client-supplied identity headers. It is **not safe to deploy directly on a public origin**. No live web service, private address, database or production notes are included. Automatic authenticated sync remains a future milestone.
 
 ## Offline speech engine
+**English has two engines to choose from in Offline transcription.** *English (Whisper)* is a trial of a more accurate engine: [whisper.cpp](https://github.com/ggml-org/whisper.cpp) v1.9.6 (MIT, © The ggml authors), pinned to an exact commit and built into the phone app only, with the `base.en` q5_1 model (MIT, © OpenAI; about 60 MB, separate download, SHA-256 pinned). It needs an ARMv8.2 processor with dot-product and half-precision support (most phones since about 2019); others keep Vosk. *English (Vosk)* is smaller and faster. Spanish uses Vosk. Building the phone app now also needs the Android NDK and CMake.
+
 The phone build uses Vosk Android and JNA; the watch flavor excludes both. Language models are separate fixed-version downloads from https://alphacephei.com/vosk/models (Apache 2.0 models). No automatic cloud fallback from an enabled offline mode. This alpha must be hardware-tested before release; see QA-REPORT.md.
 
 ### Research and data-integrity candidate (1.5)

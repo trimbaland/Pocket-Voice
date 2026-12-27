@@ -9,6 +9,9 @@ import java.util.function.BooleanSupplier;
 /** Whisper on the phone's own processor. No network, microphone or files other than the model. */
 public final class WhisperEngine {
  public record Result(String text,double confidence){}
+ // Whisper can invent a word such as "you" for pure silence (0.21 in our tests). The least certain of 146 human
+ // clips scored 0.56. Below this the note reports "no usable words"; the recording is always kept.
+ private static final double INVENTED=0.35;
  private static final boolean SUPPORTED=detect();
  private WhisperEngine(){}
  public static boolean supported(){return SUPPORTED;}
@@ -35,7 +38,7 @@ public final class WhisperEngine {
   int threads=Math.max(1,Math.min(4,Runtime.getRuntime().availableProcessors()));
   byte[] text=run(model.getAbsolutePath(),pcm,language,threads,stopped,confidence);
   if(text==null)throw new IOException("Transcription failed");
-  return new Result(clean(new String(text,StandardCharsets.UTF_8)),confidence[0]);
+  return new Result(confidence[0]<INVENTED?"":clean(new String(text,StandardCharsets.UTF_8)),confidence[0]);
  }
  /** Whisper marks silence and noise like [BLANK_AUDIO] or (wind blowing). Those are not words anyone said. */
  public static String clean(String raw){
