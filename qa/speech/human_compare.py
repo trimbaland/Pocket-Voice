@@ -29,7 +29,8 @@ def number(m):
     return m.group() if n > 99 else ONES[n] if n < 20 else (TENS[n // 10] + (" " + ONES[n % 10] if n % 10 else ""))
 def words(s):
     s = s.lower().replace("’", "'")
-    for a, b in {"mr.": "mister ", "mrs.": "missus ", "dr.": "doctor ", "st.": "saint "}.items(): s = s.replace(a, b)
+    # Same treatment for both engines: abbreviations are not recognition errors.
+    for a, b in {"mr": "mister", "mrs": "missus", "dr": "doctor", "st": "saint"}.items(): s = re.sub(rf"\b{a}\b\.?", b + " ", s)
     return re.findall(r"[a-z]+(?:'[a-z]+)*|\d+", re.sub(r"\d+", number, s))
 def errors(a, b):
     prior = list(range(len(b) + 1))
@@ -69,6 +70,8 @@ for label, group in (("clean", clips), ("noisy 10 dB", noisy)):
     print(f"{label}: {len(group)} human clips, {total} words | word errors: Vosk {v / total:.1%}, Whisper {w / total:.1%} | clips with no error: Vosk {sum(words(t) == words(old[n]) for n, t, _ in group)}, Whisper {sum(words(t) == words(whisper[n][0]) for n, t, _ in group)}")
 seconds = sum(len(a) for _, _, a in clips) / 16000
 print(f"Whisper desktop time including model load per clip: {sum(whisper[n][1] for n, _, _ in clips) / 1000:.0f} s for {seconds:.0f} s of speech")
+for label, group in (("clean", clips), ("noisy", noisy)):
+    c = sorted((round(whisper[n][2], 2), n, whisper[n][0][:60]) for n, _, _ in group); print(f"Lowest Whisper confidence on {label} speech:", c[:4])
 print("Non-speech:", {n: {"vosk": old[n], "whisper": whisper[n][0], "confidence": round(whisper[n][2], 2)} for n, _, _ in quiet})
 for n, t, _ in clips[:4]: print(f"\nSAID    {t.lower()}\nVOSK    {old[n]}\nWHISPER {whisper[n][0]}")
 worst = max(clips, key=lambda c: errors(words(c[1]), words(whisper[c[0]][0])) / max(1, len(words(c[1]))))

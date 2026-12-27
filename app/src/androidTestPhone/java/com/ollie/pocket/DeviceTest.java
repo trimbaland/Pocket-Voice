@@ -111,6 +111,9 @@ public class DeviceTest {
  @Test public void t8_offlineSpeechWhisper()throws Exception{
   assumeTrue(com.ollie.pocket.whisper.WhisperEngine.supported());
   String heard=speech(OfflineModelStore.Language.EN_WHISPER,"whisper.bin","human.pcm","11-whisper").toLowerCase(Locale.ROOT);
+  // The same generated sentence Vosk gets in the test above.
+  byte[] pcm=asset("speech.pcm");AudioStore.Draft d=AudioSync.store(c).begin();d.append(pcm,pcm.length&~1);
+  report("Whisper on the sentence given to Vosk: "+OfflineEngine.transcribe(OfflineTranscription.models(c).dir(OfflineModelStore.Language.EN_WHISPER),d.finish(),()->false));
   assertTrue(heard,heard.contains("ask not what your country can do for you"));
  }
  private byte[] asset(String name)throws IOException{try(InputStream s=in.getContext().getAssets().open(name)){return s.readAllBytes();}}
