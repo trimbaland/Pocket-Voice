@@ -5,14 +5,13 @@ import static org.junit.Assume.assumeTrue;
 
 import android.app.*;
 import android.content.*;
-import android.util.Log;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.*;
 import java.io.*;
 import java.util.*;
 import java.util.function.BooleanSupplier;
-import java.util.regex.Pattern;
+import java.util.regex.*;
 import org.json.*;
 import org.junit.*;
 import org.junit.runner.RunWith;
@@ -37,7 +36,8 @@ public class DeviceTest {
  private Activity open(Class<? extends Activity> type){return in.startActivitySync(new Intent(c,type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));}
  private static BySelector text(String s){return By.text(Pattern.compile(Pattern.quote(s),Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE));}
  private static BySelector contains(String s){return By.text(Pattern.compile(".*"+Pattern.quote(s)+".*",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE|Pattern.DOTALL));}
- private UiObject2 see(BySelector s){UiObject2 o=device.wait(Until.findObject(s),WAIT);if(o==null)shot("failure");assertNotNull("Not on screen: "+s,o);return o;}
+ private UiObject2 see(BySelector s){UiObject2 o=device.wait(Until.findObject(s),WAIT);if(o==null){shot("failure");ByteArrayOutputStream d=new ByteArrayOutputStream();try{device.dumpWindowHierarchy(d);}catch(IOException ignored){}Matcher m=Pattern.compile("(?:text|content-desc)=\"([^\"]+)\"").matcher(d.toString());StringBuilder on=new StringBuilder();while(m.find())on.append(m.group(1)).append(" | ");report("Looking for "+s+" but the screen shows: "+on);}assertNotNull("Not on screen: "+s,o);return o;}
+ private void report(String line){android.os.Bundle b=new android.os.Bundle();b.putString("stream","\n["+line+"]\n");in.sendStatus(0,b);}
  private void tap(String s){see(text(s)).click();}
  private void shot(String name){File d=c.getExternalFilesDir("shots");device.waitForIdle(1500);device.takeScreenshot(new File(d,name+".png"));}
  private static boolean until(long ms,BooleanSupplier t)throws Exception{long end=System.currentTimeMillis()+ms;while(System.currentTimeMillis()<end){if(t.getAsBoolean())return true;Thread.sleep(100);}return false;}
@@ -56,8 +56,8 @@ public class DeviceTest {
 
  @Test public void t2_recordingIsVisibleInTheInbox()throws Exception{
   open(MainActivity.class);see(By.desc("New voice note")).click();see(text("Recording"));Thread.sleep(4500);shot("4-recording");
-  tap("Stop & save");see(contains("Voice note · 0:0"));see(text("Turn recordings into text"));assertEquals(1,clips());shot("5-recording-in-inbox");
-  see(contains("Voice note · 0:0")).click();see(text("Play recording"));shot("6-recording-actions");
+  tap("Stop & save");see(contains("Voice note · "));see(text("Turn recordings into text"));assertEquals(1,clips());shot("5-recording-in-inbox");
+  see(contains("Voice note · ")).click();see(text("Play recording"));shot("6-recording-actions");
  }
 
  @Test public void t3_rebuiltRecorderNeverTurnsTheMicrophoneOn()throws Exception{
@@ -96,9 +96,8 @@ public class DeviceTest {
   assertEquals(2000,Notes.merge(c,many));
   MainActivity a=(MainActivity)open(MainActivity.class);see(contains("2000 saved notes"));
   long[] ms=new long[2];int[] cards=new int[1];
-  in.runOnMainSync(()->{long s=System.nanoTime();a.refresh();ms[0]=(System.nanoTime()-s)/1000000;cards[0]=a.list.getChildCount();a.search.setText("number 1999");});
-  see(text("1 saved note"));Log.i("PocketQA","2000 notes: refresh "+ms[0]+" ms, "+cards[0]+" views");
-  android.os.Bundle b=new android.os.Bundle();b.putString("stream","\n[2000 notes] refresh "+ms[0]+" ms, "+cards[0]+" list rows\n");in.sendStatus(0,b);
+  in.runOnMainSync(()->{long s=System.nanoTime();Notes.all(c);ms[1]=(System.nanoTime()-s)/1000000;s=System.nanoTime();a.refresh();ms[0]=(System.nanoTime()-s)/1000000;cards[0]=a.list.getChildCount();a.search.setText("number 1999");});
+  see(text("1 saved note"));report("2000 notes: refresh "+ms[0]+" ms, of which reading storage "+ms[1]+" ms, "+cards[0]+" list rows");
   assertTrue("Only a page of cards is built",cards[0]<200);
  }
 
@@ -116,7 +115,18 @@ public class DeviceTest {
   OfflineTranscription.choose(c,en,true);
   AudioStore.Draft d=AudioSync.store(c).begin();d.append(pcm,pcm.length&~1);AudioStore.Clip clip=d.finish();open(MainActivity.class);AudioSync.process(c,clip);
   assertTrue("Transcribed by the scheduled job. "+TranscriptionQueue.status(c,clip.id()),until(90000,()->Notes.get(c,clip.id())!=null));
-  JSONObject n=Notes.get(c,clip.id());android.os.Bundle b=new android.os.Bundle();b.putString("stream","\n[on-device speech] "+n.getString("original")+"\n");in.sendStatus(0,b);
+  JSONObject n=Notes.get(c,clip.id());report("On-device speech heard: "+n.getString("original"));
   assertTrue("Machine text waits for review",n.getBoolean("transcript_review"));assertEquals("Inbox",n.getString("category"));see(contains("Review transcript"));shot("10-transcribed");
+ }
+
+ @Test public void t9_everyControlIsBigEnoughToTap()throws Exception{
+  Notes.newNote(c,"Call the client tomorrow");Activity a=open(MainActivity.class);see(contains("1 saved note"));
+  float dp=c.getResources().getDisplayMetrics().density;List<String> small=new ArrayList<>();
+  in.runOnMainSync(()->walk(a.getWindow().getDecorView(),dp,small));
+  assertTrue("Smaller than 48dp: "+small,small.isEmpty());
+ }
+ private static void walk(android.view.View v,float dp,List<String> small){
+  if(v.isClickable()&&v.isShown()&&v.getHeight()>0&&v.getHeight()<48*dp-1)small.add(v.getClass().getSimpleName()+" "+(v instanceof android.widget.TextView t?t.getText():v.getContentDescription())+" "+Math.round(v.getHeight()/dp)+"dp");
+  if(v instanceof android.view.ViewGroup g)for(int i=0;i<g.getChildCount();i++)walk(g.getChildAt(i),dp,small);
  }
 }

@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
  TextView t(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));return t;}
- TextView button(String s,int color,int fill,Runnable run){TextView v=t(s,15,color,true);v.setGravity(Gravity.CENTER);v.setPadding(dp(13),dp(11),dp(13),dp(11));v.setBackground(bg(fill,18));v.setClickable(true);v.setFocusable(true);v.setOnClickListener(w->run.run());return v;}
+ TextView button(String s,int color,int fill,Runnable run){TextView v=t(s,15,color,true);v.setGravity(Gravity.CENTER);v.setPadding(dp(13),dp(11),dp(13),dp(11));v.setBackground(bg(fill,18));v.setMinHeight(dp(48));v.setMinWidth(dp(48));v.setClickable(true);v.setFocusable(true);v.setOnClickListener(w->run.run());return v;}
  void gap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
  void marginAdd(LinearLayout l,View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(top);l.addView(v,p);}
  void base(){root=col();root.setBackgroundColor(BG);setContentView(root);}
@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
  }
  void phoneUi(){
   base();root.setPadding(dp(20),dp(14),dp(20),dp(10));
-  LinearLayout header=row();LinearLayout heading=col();heading.addView(t("Pocket",32,TEXT,true));heading.addView(t("Capture it. Clear your mind.",14,MUTED,false));header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));TextView more=button("⋯",TEXT,PANEL,this::settings);more.setContentDescription("Settings and backup");more.setMinWidth(dp(48));more.setMinHeight(dp(48));header.addView(more);root.addView(header);
+  LinearLayout header=row();LinearLayout heading=col();heading.addView(t("Pocket",32,TEXT,true));heading.addView(t("Capture it. Clear your mind.",14,MUTED,false));header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));TextView more=button("⋯",TEXT,PANEL,this::settings);more.setContentDescription("Settings and backup");header.addView(more);root.addView(header);
   gap(root,20);
   LinearLayout hero=row();hero.setPadding(dp(15),dp(15),dp(15),dp(15));hero.setBackground(bg(PANEL,24));
   FrameLayout circle=new FrameLayout(this);circle.setBackground(bg(MINT,50));ImageView mic=new ImageView(this);mic.setImageResource(R.drawable.ic_mic);mic.setColorFilter(BG);circle.addView(mic,new FrameLayout.LayoutParams(dp(27),dp(27),Gravity.CENTER));hero.addView(circle,new LinearLayout.LayoutParams(dp(62),dp(62)));
@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
   gap(root,9);LinearLayout actions=row();TextView type=button("Type / dictate",MINT,PANEL,()->new AlertDialog.Builder(this).setItems(new String[]{"Type a note","Quick dictation (no audio backup)"},(d,i)->{if(i==0)manual();else dictate();}).show());actions.addView(type,new LinearLayout.LayoutParams(0,-2,1));TextView archive=button("Show completed",MUTED,PANEL,()->{completed=!completed;limit=PAGE;phoneUi();});archive.setText(completed?"Show active":"Show completed");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(0,-2,1);ap.leftMargin=dp(8);actions.addView(archive,ap);root.addView(actions);
   recordingsButton=button("Recordings",MINT,PANEL,this::recordings);marginAdd(root,recordingsButton,8);
   gap(root,18);
-  search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setTextSize(15);search.setPadding(dp(14),dp(9),dp(14),dp(9));search.setBackground(bg(PANEL,14));search.setHint("Search notes");search.setText(query);root.addView(search,new LinearLayout.LayoutParams(-1,-2));
+  search=new EditText(this);search.setSingleLine(true);search.setMinHeight(dp(48));search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setTextSize(15);search.setPadding(dp(14),dp(9),dp(14),dp(9));search.setBackground(bg(PANEL,14));search.setHint("Search notes");search.setText(query);root.addView(search,new LinearLayout.LayoutParams(-1,-2));
   gap(root,12);
   HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);LinearLayout filters=row();ArrayList<String> fs=new ArrayList<>();fs.add("All");fs.addAll(Arrays.asList(Organizer.GROUPS));for(String f:fs){TextView chip=button(f,filter.equals(f)?BG:MUTED,filter.equals(f)?MINT:PANEL,()->{filter=f;limit=PAGE;phoneUi();});LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.rightMargin=dp(7);filters.addView(chip,cp);}hs.addView(filters);root.addView(hs);gap(root,12);
   ScrollView sv=new ScrollView(this);sv.setFillViewport(true);list=col();sv.addView(list);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){query=s.toString();limit=PAGE;search.removeCallbacks(renderSoon);search.postDelayed(renderSoon,120);}public void afterTextChanged(Editable e){}});
@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
  }
 
  /** Load once per change. Typing in search only re-filters what is already in memory. */
- private record Item(JSONObject note,String haystack){}
+ private static final class Item{final JSONObject note;private String haystack;Item(JSONObject n){note=n;}String haystack(){if(haystack==null)haystack=NoteSearch.haystack(note);return haystack;}}
  private final ArrayList<Item> items=new ArrayList<>();
  private final ArrayList<AudioStore.Clip> untranscribed=new ArrayList<>();
  private static final int PAGE=60;private int limit=PAGE;
@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
  void refresh(){
   if(list==null)return;
   items.clear();untranscribed.clear();HashSet<String> ids=new HashSet<>();JSONArray a=Notes.all(this);
-  for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);if(n==null)continue;ids.add(n.optString("id"));if(!n.optBoolean("deleted"))items.add(new Item(n,NoteSearch.haystack(n)));}
+  for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);if(n==null)continue;ids.add(n.optString("id"));if(!n.optBoolean("deleted"))items.add(new Item(n));}
   items.sort((x,y)->Long.compare(y.note.optLong("created"),x.note.optLong("created")));
   try{AudioStore.Scan scan=AudioSync.store(this).scan();for(AudioStore.Clip c:scan.clips())if(!ids.contains(c.id()))untranscribed.add(c);
    recordingsButton.setText(scan.damaged()>0?"Recordings · check saved audio":"Recordings · "+scan.clips().size());
@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
  }
  private void render(){
   if(list==null)return;list.removeAllViews();
-  ArrayList<JSONObject> notes=new ArrayList<>();for(Item i:items)if(shown(i.note)&&NoteSearch.matches(i.haystack,query))notes.add(i.note);
+  ArrayList<JSONObject> notes=new ArrayList<>();boolean searching=!query.trim().isEmpty();for(Item i:items)if(shown(i.note)&&(!searching||NoteSearch.matches(i.haystack(),query)))notes.add(i.note);
   // A recording is a captured thought even before it has words, so it belongs in the inbox.
   boolean audio=!completed&&query.trim().isEmpty()&&(filter.equals("All")||filter.equals("Inbox"));
   String warning=Notes.prefs(this).getString("storage_warning","");if(!warning.isEmpty()){list.addView(t(warning,13,AMBER,true));gap(list,8);}
@@ -163,6 +163,8 @@ public class MainActivity extends Activity {
    if(!text.equals(draft[1])){draft[0]=UUID.randomUUID().toString();draft[1]=text;}
    if(save(text,draft[0])){drafts().edit().clear().apply();dialog.dismiss();}else input.setError("Not saved. Your text is still here; retry.");
   }));dialog.setOnCancelListener(d->{if(!input.getText().toString().trim().isEmpty())Toast.makeText(this,"Draft kept. Open Type / dictate to continue.",Toast.LENGTH_SHORT).show();});
+  // Ready to type immediately: cursor in the field and keyboard up.
+  input.requestFocus();dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
   dialog.show();if(existingId!=null)input.setError("Not saved. Your text is still here; retry.");
  }
  boolean save(String raw,String id){
