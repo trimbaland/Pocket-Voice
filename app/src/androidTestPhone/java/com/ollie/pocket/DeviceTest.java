@@ -43,43 +43,46 @@ public class DeviceTest {
  private static boolean until(long ms,BooleanSupplier t)throws Exception{long end=System.currentTimeMillis()+ms;while(System.currentTimeMillis()<end){if(t.getAsBoolean())return true;Thread.sleep(100);}return false;}
  private int clips(){try{return AudioSync.store(c).list().size();}catch(IOException e){return -1;}}
 
- @Test public void t1_typedDraftSurvivesRotationAndClosing()throws Exception{
-  Activity a=open(MainActivity.class);see(text("Nothing here yet"));shot("1-empty");
-  tap("Type / dictate");tap("Type a note");see(By.clazz("android.widget.EditText").focused(true)).setText("Remember to book the dentist");
-  device.setOrientationLeft();device.waitForIdle();see(contains("book the dentist"));
-  device.setOrientationNatural();device.waitForIdle();see(contains("book the dentist"));
-  in.runOnMainSync(a::finish);device.waitForIdle();
-  open(MainActivity.class);tap("Type / dictate");tap("Type a note");see(text("Continue your draft"));see(contains("book the dentist"));shot("2-draft");
-  tap("Save");see(text("Book the dentist"));see(contains("1 saved note"));
-  assertEquals("Personal",Notes.all(c).getJSONObject(0).getString("category"));shot("3-note");
+ private void back(){see(By.desc("Back")).click();}
+ private void menu(String item){see(By.desc("Menu")).click();tap(item);}
+
+ @Test public void t1_writingSavesItself()throws Exception{
+  Activity a=open(MainActivity.class);see(text("Tap the microphone and speak"));preview("empty",a);
+  tap("Write a note");UiObject2 body=see(By.clazz("android.widget.EditText").focused(true));body.setText("Remember to book the dentist");
+  device.setOrientationLeft();device.waitForIdle();see(contains("book the dentist"));device.setOrientationNatural();device.waitForIdle();see(contains("book the dentist"));
+  back();see(text("Write a note"));see(text("Remember to book the dentist"));assertEquals(1,Notes.all(c).length());
+  // As if the phone died mid-sentence.
+  in.runOnMainSync(a::finish);NoteText.drafts(c).edit().putString("id",UUID.randomUUID().toString()).putString("title","").putString("text","Half a thou").commit();
+  open(MainActivity.class);see(text("Half a thou"));assertEquals(2,Notes.all(c).length());
+  tap("Write a note");see(By.clazz("android.widget.EditText").focused(true));back();see(text("Write a note"));assertEquals("Empty notes are not kept",2,Notes.all(c).length());
  }
 
- @Test public void t2_recordingIsVisibleInTheInbox()throws Exception{
-  open(MainActivity.class);see(By.desc("New voice note")).click();see(text("Recording"));Thread.sleep(4500);shot("4-recording");
-  tap("Stop & save");see(contains("Voice note · "));see(text("Turn recordings into text"));assertEquals(1,clips());shot("5-recording-in-inbox");
-  see(contains("Voice note · ")).click();see(text("Play recording"));shot("6-recording-actions");
+ @Test public void t2_speakAndSeeIt()throws Exception{
+  open(MainActivity.class);see(By.desc("Record a voice note")).click();see(text("Listening"));Thread.sleep(3500);
+  see(By.desc("Stop and save")).click();see(text("Voice note"));see(text("Turn speech into text"));assertEquals(1,clips());
+  see(text("Voice note")).click();see(By.desc("Play recording")).click();see(By.desc("Pause"));see(By.desc("Delete")).click();
+  see(text("Note deleted"));tap("Undo");see(text("Voice note"));assertEquals(1,clips());
  }
 
  @Test public void t3_rebuiltRecorderNeverTurnsTheMicrophoneOn()throws Exception{
-  Activity a=open(RecorderActivity.class);see(text("Recording"));Thread.sleep(1500);
+  Activity a=open(RecorderActivity.class);see(text("Listening"));Thread.sleep(1500);
   in.runOnMainSync(a::recreate);assertTrue("Interrupted recording is saved",until(5000,()->clips()==1));
   see(text("Ready"));Thread.sleep(2500);
   File[] parts=new File(c.getFilesDir(),"recordings").listFiles((d,n)->n.endsWith(".part"));
   assertEquals("No new recording was started",0,parts.length);assertEquals(1,clips());
  }
 
- @Test public void t4_editDeleteRecoverErase()throws Exception{
-  String id=Notes.newNote(c,"Call the plumer about the sink").getString("id");
-  open(MainActivity.class);see(text("Call the plumer about the sink")).click();
-  List<UiObject2> fields=device.wait(Until.findObjects(By.clazz("android.widget.EditText").hasAncestor(By.clazz("android.widget.ScrollView"))),WAIT);
-  fields.get(fields.size()-1).setText("Call the plumber about the sink");shot("7-edit");tap("Save");
-  assertTrue(until(5000,()->Notes.get(c,id).optString("corrected").contains("plumber")));
-  assertEquals("Call the plumer about the sink",Notes.get(c,id).getString("original"));
-  see(contains("plumber")).click();tap("Delete");see(contains("0 saved notes"));
-  see(By.desc("Settings and backup")).click();shot("8-menu");tap("Recently deleted");tap("Call the plumer about the sink");tap("Restore");see(contains("1 saved note"));
-  Notes.update(c,id,n->Notes.set(n,"deleted",true));
-  see(By.desc("Settings and backup")).click();tap("Recently deleted");tap("Erase all…");tap("Erase");
+ @Test public void t4_editDeleteUndoAndDeleteForever()throws Exception{
+  String id=Notes.newNote(c,"Call the plumer about the sink").getString("id"),other=Notes.newNote(c,"Another thought").getString("id");
+  open(MainActivity.class);see(text("Call the plumer about the sink")).click();see(contains("plumer")).setText("Call the plumber about the sink");back();
+  see(text("Call the plumber about the sink"));assertEquals("Call the plumer about the sink",Notes.get(c,id).getString("original"));
+  see(contains("plumber")).click();see(By.desc("Delete")).click();see(text("Note deleted"));tap("Undo");see(contains("plumber"));
+  // Press and hold two notes, delete both.
+  see(contains("plumber")).longClick();see(text("1"));tap("Another thought");see(text("2"));see(By.desc("Delete")).click();see(text("2 notes deleted"));
+  menu("Deleted");see(text("Another thought")).click();tap("Restore");assertTrue(until(5000,()->!Notes.get(c,other).optBoolean("deleted")));
+  see(contains("plumber")).click();tap("Delete forever");see(text("Delete forever?"));tap("Delete forever");
   assertTrue(until(5000,()->Notes.get(c,id).optBoolean("erased")));assertFalse(Notes.prefs(c).getString("notes","").contains("sink"));
+  see(text("Nothing deleted"));back();see(text("Another thought"));
  }
 
  @Test public void t5_fullBackupRoundTrip()throws Exception{
@@ -94,16 +97,16 @@ public class DeviceTest {
   JSONArray many=new JSONArray();long now=System.currentTimeMillis();
   for(int i=0;i<2000;i++)many.put(Notes.make(UUID.randomUUID().toString(),"Thought number "+i+" about the garden and the long list of things to plant this spring","Phone",now-i*60000L));
   assertEquals(2000,Notes.merge(c,many));
-  MainActivity a=(MainActivity)open(MainActivity.class);see(contains("2000 saved notes"));
+  MainActivity a=(MainActivity)open(MainActivity.class);see(contains("Thought number 0 "));
   long[] ms=new long[2];int[] cards=new int[1];
-  in.runOnMainSync(()->{long s=System.nanoTime();Notes.all(c);ms[1]=(System.nanoTime()-s)/1000000;s=System.nanoTime();a.refresh();ms[0]=(System.nanoTime()-s)/1000000;cards[0]=a.list.getChildCount();a.search.setText("number 1999");});
-  see(text("1 saved note"));report("2000 notes: refresh "+ms[0]+" ms, of which reading storage "+ms[1]+" ms, "+cards[0]+" list rows");
-  assertTrue("Only a page of cards is built",cards[0]<200);
+  in.runOnMainSync(()->{long s=System.nanoTime();Notes.all(c);ms[1]=(System.nanoTime()-s)/1000000;s=System.nanoTime();a.refresh();ms[0]=(System.nanoTime()-s)/1000000;android.view.ViewGroup g=(android.view.ViewGroup)a.list.getChildAt(0);for(int i=0;i<g.getChildCount();i++)cards[0]+=((android.view.ViewGroup)g.getChildAt(i)).getChildCount();a.search.setText("number 1999");});
+  see(contains("Thought number 1999 "));report("2000 notes: refresh "+ms[0]+" ms, of which reading storage "+ms[1]+" ms, "+cards[0]+" cards");
+  assertEquals("Only a page of cards is built",60,cards[0]);
  }
 
  @Test public void t7_twoMinuteLimitIsExplained()throws Exception{
-  open(RecorderActivity.class);see(text("Recording"));assertNotNull(device.wait(Until.findObject(contains("seconds left")),125000));
-  assertNotNull(device.wait(Until.findObject(text("2-minute limit reached")),40000));see(text("Continue recording"));shot("9-limit");assertEquals(1,clips());
+  open(RecorderActivity.class);see(text("Listening"));assertNotNull(device.wait(Until.findObject(contains("seconds left")),125000));
+  assertNotNull(device.wait(Until.findObject(text("2-minute limit reached")),40000));see(text("Keep recording"));shot("9-limit");assertEquals(1,clips());
  }
 
  /** Real engines, real models and the real WorkManager job. CI supplies the assets; skipped without them. */
@@ -124,14 +127,41 @@ public class DeviceTest {
   AudioStore.Draft d=AudioSync.store(c).begin();d.append(pcm,pcm.length&~1);AudioStore.Clip clip=d.finish();open(MainActivity.class);long start=System.currentTimeMillis();AudioSync.process(c,clip);
   assertTrue("Transcribed by the scheduled job. "+TranscriptionQueue.status(c,clip.id()),until(180000,()->Notes.get(c,clip.id())!=null));
   JSONObject n=Notes.get(c,clip.id());report(lang.label+" took "+(System.currentTimeMillis()-start)+" ms for "+clip.seconds()+" s and heard: "+n.getString("original"));
-  assertTrue("Machine text waits for review",n.getBoolean("transcript_review"));assertEquals("Inbox",n.getString("category"));see(contains("Review transcript"));shot(shot);return n.getString("original");
+  assertTrue("Machine text stays marked as unchecked",n.getBoolean("transcript_review"));assertEquals("Not filed without a person","Inbox",n.getString("category"));see(text(n.getString("original")));shot(shot);return n.getString("original");
  }
 
- @Test public void t9_everyControlIsBigEnoughToTap()throws Exception{
-  Notes.newNote(c,"Call the client tomorrow");Activity a=open(MainActivity.class);see(contains("1 saved note"));
-  float dp=c.getResources().getDisplayMetrics().density;List<String> small=new ArrayList<>();
-  in.runOnMainSync(()->walk(a.getWindow().getDecorView(),dp,small));
+ @Test public void t9_everyScreenFitsAndIsTappable()throws Exception{
+  long now=System.currentTimeMillis();String[] sample={"Ask Sam about the train times for Friday","Gift idea: a proper umbrella","Dentist said to come back in six months. Bring the old X-rays and ask about the night guard, and whether the insurance form can be sent by email this time","Tomatoes, basil, olive oil, bread","The new shelf needs 6 mm screws"};
+  JSONArray a=new JSONArray();for(int i=0;i<sample.length;i++)a.put(Notes.make(UUID.randomUUID().toString(),sample[i],"Phone",now-i*3600000L-60000));Notes.set(a.getJSONObject(3),"title","Shopping");Notes.set(a.getJSONObject(3),"titled",true);Notes.merge(c,a);
+  AudioStore.Draft d=AudioSync.store(c).begin();d.append(new byte[384000],384000);AudioStore.Clip clip=d.finish();
+  AudioTranscription.saveText(c,clip,"Move the plants off the balcony before the wind gets up tonight","On-device",true);
+  AudioStore.Draft e=AudioSync.store(c).begin();e.append(new byte[256000],256000);e.finish();
+  List<String> small=new ArrayList<>();
+  MainActivity home=(MainActivity)open(MainActivity.class);see(contains("Move the plants"));check("home",home,small);
+  see(contains("Gift idea")).longClick();see(text("1"));check("selected",home,small);see(By.desc("Cancel selection")).click();
+  check("note",in.startActivitySync(new Intent(c,NoteActivity.class).putExtra("id",clip.id()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)),small);
+  Activity settings=open(SettingsActivity.class);see(text("Back up"));check("settings",settings,small);tap("Advanced");see(text("Web inbox"));check("advanced",settings,small);
+  Activity speech=open(OfflineSettingsActivity.class);see(text("English"));check("speech",speech,small);
+  Activity recorder=open(RecorderActivity.class);see(text("Listening"));Thread.sleep(1500);check("recorder",recorder,small);see(By.desc("Stop and save")).click();
   assertTrue("Smaller than 48dp: "+small,small.isEmpty());
+ }
+ private void check(String name,Activity a,List<String> small)throws Exception{device.waitForIdle(1500);float dp=c.getResources().getDisplayMetrics().density;in.runOnMainSync(()->walk(a.getWindow().getDecorView(),dp,small));preview(name,a);shot(name);}
+ /** Fictional sample screens written to the test log as geometry, so layout can be reviewed from the log alone. */
+ private void preview(String name,Activity a)throws Exception{
+  JSONArray out=new JSONArray();float dp=c.getResources().getDisplayMetrics().density;
+  in.runOnMainSync(()->{try{describe(a.getWindow().getDecorView(),dp,out);}catch(JSONException e){throw new IllegalStateException(e);}});report("PREVIEW "+name+" "+out);
+ }
+ private static void describe(android.view.View v,float dp,JSONArray out)throws JSONException{
+  if(!v.isShown()||v.getWidth()==0||v.getHeight()==0)return;int[] at=new int[2];v.getLocationOnScreen(at);android.graphics.Rect clip=new android.graphics.Rect();if(!v.getGlobalVisibleRect(clip))return;
+  android.graphics.drawable.Drawable b=v.getBackground();if(b instanceof android.graphics.drawable.LayerDrawable l&&l.getNumberOfLayers()>0)b=l.getDrawable(0);
+  JSONObject o=new JSONObject().put("b",new JSONArray(new int[]{Math.round(at[0]/dp),Math.round(at[1]/dp),Math.round(v.getWidth()/dp),Math.round(v.getHeight()/dp)}));boolean show=false;
+  if(b instanceof android.graphics.drawable.GradientDrawable g&&g.getColor()!=null){o.put("bg",String.format("%08x",g.getColor().getDefaultColor())).put("r",Math.round(g.getCornerRadius()/dp));show=true;}
+  if(v.isSelected())o.put("sel",true);
+  if(v instanceof android.widget.TextView t){CharSequence s=t.getText().length()>0?t.getText():t.getHint();if(s!=null&&s.length()>0){android.text.Layout w=t.getLayout();StringBuilder lines=new StringBuilder();if(w!=null&&t.getText().length()>0)for(int i=0;i<Math.min(w.getLineCount(),t.getMaxLines());i++)lines.append(i>0?"\n":"").append(w.getText().subSequence(w.getLineStart(i),w.getLineVisibleEnd(i)));else lines.append(s);
+    o.put("t",lines).put("s",Math.round(t.getTextSize()/dp)).put("c",String.format("%08x",t.getText().length()>0?t.getCurrentTextColor():t.getCurrentHintTextColor())).put("g",t.getGravity()).put("p",new JSONArray(new int[]{Math.round(t.getTotalPaddingLeft()/dp),Math.round(t.getTotalPaddingTop()/dp)})).put("w",t.getTypeface()!=null&&t.getTypeface().getWeight()>=500);show=true;}}
+  else if(v instanceof android.widget.ImageView){o.put("i",String.valueOf(v.getContentDescription()));show=true;}
+  if(show)out.put(o);
+  if(v instanceof android.view.ViewGroup g)for(int i=0;i<g.getChildCount();i++)describe(g.getChildAt(i),dp,out);
  }
  private static void walk(android.view.View v,float dp,List<String> small){
   if(v.isClickable()&&v.isShown()&&v.getHeight()>0&&v.getHeight()<48*dp-1)small.add(v.getClass().getSimpleName()+" "+(v instanceof android.widget.TextView t?t.getText():v.getContentDescription())+" "+Math.round(v.getHeight()/dp)+"dp");

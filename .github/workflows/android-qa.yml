@@ -47,7 +47,7 @@ jobs:
         run: |
           curl --fail --silent --show-error --location https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o qa/json.jar
           mkdir -p qa/build/native
-          javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener,AudioStore,AudioSync,AudioTranscription,OfflineModelStore,OfflineTranscription,AudioSignal,TranscriptReview,TranscriptionQueue,Backup,NoteSearch}.java qa/test/{NativeLogicTestV11,AudioSyncTest,OfflineQa,QueueQa,DataSafetyQa}.java
+          javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener,AudioStore,AudioSync,AudioTranscription,OfflineModelStore,OfflineTranscription,AudioSignal,TranscriptReview,TranscriptionQueue,Backup,NoteSearch,NoteText,Items}.java qa/test/{NativeLogicTestV11,AudioSyncTest,OfflineQa,QueueQa,DataSafetyQa}.java
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.NativeLogicTestV11 | tee qa/build/results/native.tsv
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.AudioSyncTest | tee qa/build/results/audio-sync.tsv
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.OfflineQa | tee qa/build/results/offline-qa.tsv

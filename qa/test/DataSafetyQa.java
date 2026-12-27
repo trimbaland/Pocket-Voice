@@ -90,6 +90,29 @@ public class DataSafetyQa {
   File wd=ms.dir(wl);wd.mkdirs();java.nio.file.Files.write(new File(wd,"model.bin").toPath(),new byte[]{1});java.nio.file.Files.write(new File(wd,".pocket-ready").toPath(),wl.sha.getBytes());
   boolean on=OfflineTranscription.ready(wp,wl);OfflineEngine.whisper=false;boolean off=OfflineTranscription.ready(wp,wl);OfflineEngine.whisper=true;
   check("D29",on&&!off&&wl.url().startsWith("https://"),"Whisper is unavailable on processors that cannot run it");
+  // Notes that save themselves
+  Context k=new Context();String kid=UUID.randomUUID().toString();
+  NoteText.draft(k,kid,"","Remember to buy milk");NoteText.recover(k);NoteText.recover(k);JSONObject kn=Notes.get(k,kid);
+  check("D30",Notes.all(k).length()==1&&NoteText.body(kn).equals("Remember to buy milk")&&NoteText.title(kn).isEmpty()&&NoteText.drafts(k).getString("text","").isEmpty(),"Typing interrupted by a crash becomes a note once, without an invented title");
+  int kc=k.commits;String was=kn.toString();NoteText.save(k,kid,"","Remember to buy milk");
+  check("D31",k.commits==kc&&Notes.get(k,kid).toString().equals(was),"Opening and closing a note changes nothing");
+  NoteText.save(k,kid,"Shopping","Remember to buy milk and eggs");kn=Notes.get(k,kid);
+  check("D32",NoteText.title(kn).equals("Shopping")&&NoteText.body(kn).endsWith("eggs")&&kn.getString("original").equals("Remember to buy milk"),"Edits save with the chosen title; first wording kept");
+  NoteText.save(k,kid,"","Remember to buy milk and eggs");check("D33",NoteText.title(Notes.get(k,kid)).isEmpty()&&!Notes.get(k,kid).getString("title").isEmpty(),"Clearing the title is respected");
+  NoteText.save(k,kid,"","  ");check("D34",Notes.get(k,kid).getBoolean("deleted")&&NoteText.body(Notes.get(k,kid)).endsWith("eggs"),"Emptying a note moves it to Deleted with its text recoverable");
+  String blank=UUID.randomUUID().toString();NoteText.save(k,blank,"","");check("D35",Notes.get(k,blank)==null,"An empty new note is not kept");
+  // One item: audio and text together
+  Context v=new Context();AudioStore.Clip vc=clip(v,20);String vid=vc.id();
+  Items.delete(v,vid,true);boolean gone1=Items.all(v).get(0).deleted();boolean kept=AudioSync.store(v).get(vid)!=null;
+  Backup.Restored vr=restore(new Context(),backup(v));Context vto=new Context();restore(vto,backup(v));
+  check("D36",gone1&&kept&&vr.recordings()==1&&Items.all(vto).get(0).deleted(),"A deleted recording is recoverable and stays deleted through a backup");
+  AudioTranscription.saveText(v,vc,"late words","On-device",true);
+  check("D37",Items.all(v).size()==1&&Items.all(v).get(0).deleted(),"Text arriving after deletion does not bring the note back");
+  Items.delete(v,vid,false);check("D38",!Items.all(v).get(0).deleted()&&!Items.hidden(v,vid)&&Items.all(v).get(0).clip()!=null,"Undo returns the text and the recording together");
+  NoteText.save(v,vid,"","Late words, corrected");JSONObject vn=Notes.get(v,vid);
+  check("D39",!vn.getBoolean("transcript_review")&&vn.getString("original").equals("late words")&&NoteText.body(vn).equals("Late words, corrected"),"Correcting a transcript needs no separate confirmation step");
+  NoteText.save(v,vid,"","");check("D40",!Notes.get(v,vid).getBoolean("deleted"),"Clearing the words of a voice note never deletes its recording");
+  Items.delete(v,vid,true);Items.erase(v,List.of(vid));check("D41",Items.all(v).isEmpty()&&AudioSync.store(v).get(vid)==null&&!v.storage.get("notes").contains("ate words"),"Delete forever removes the words and the audio");
   // Meter
   byte[] loud=new byte[3200],dc=new byte[3200];for(int i=0;i<1600;i++){short s=(short)(4000*Math.sin(i*.09));loud[2*i]=(byte)s;loud[2*i+1]=(byte)(s>>8);dc[2*i+1]=20;}
   check("D25",AudioSignal.level(new byte[3200],3200)==0&&AudioSignal.level(dc,3200)==0&&AudioSignal.level(loud,3200)>70,"Level meter separates speech from silence and a stuck microphone");

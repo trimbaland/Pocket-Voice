@@ -69,7 +69,10 @@ final class AudioTranscription {
   synchronized(Notes.class){
    if(Notes.get(ctx,clip.id())!=null)return false;
    try{if(AudioSync.store(ctx).get(clip.id())==null)return false;}catch(IOException e){throw new IllegalStateException("Recording storage unavailable",e);}
-   note=Notes.make(clip.id(),raw,Notes.prefs(ctx).getString("audio_source_"+clip.id(),"Phone"),clip.created());Notes.set(note,"sync","Saved on phone");Notes.set(note,"transcription",engine);if(review)Notes.set(note,"review",true);boolean suspicious=!"Manual".equals(engine)&&TranscriptReview.suspicious(raw,clip.bytes());if(suspicious)Notes.set(note,"suspect_transcript",true);if("On-device".equals(engine)||suspicious)TranscriptReview.pending(note);Notes.put(ctx,note);
+   note=Notes.make(clip.id(),raw,Notes.prefs(ctx).getString("audio_source_"+clip.id(),"Phone"),clip.created());Notes.set(note,"sync","Saved on phone");Notes.set(note,"transcription",engine);if(review)Notes.set(note,"review",true);boolean suspicious=!"Manual".equals(engine)&&TranscriptReview.suspicious(raw,clip.bytes());if(suspicious)Notes.set(note,"suspect_transcript",true);if("On-device".equals(engine)||suspicious)TranscriptReview.pending(note);
+   // Deleted while it was being transcribed: keep the words with it, in Deleted.
+   if(Items.hidden(ctx,clip.id()))Notes.set(note,"deleted",true);
+   Notes.put(ctx,note);if(Items.hidden(ctx,clip.id()))Notes.prefs(ctx).edit().remove("audio_trash_"+clip.id()).commit();
   }
   if(!note.optBoolean("transcript_review"))AiCleanup.maybe(ctx,note);AudioSync.changed(ctx);return true;
  }

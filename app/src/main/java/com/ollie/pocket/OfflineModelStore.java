@@ -12,8 +12,8 @@ final class OfflineModelStore {
  static final int MAX_ENTRIES=1024;
  static final String WHISPER_FILE="model.bin";
  enum Language {
-  EN_WHISPER("en-whisper","English (Whisper)","ggml-base.en-q5_1","4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f"),
-  EN("en","English (Vosk)","vosk-model-small-en-us-0.15","30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"),
+  EN_WHISPER("en-whisper","English","ggml-base.en-q5_1","4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f"),
+  EN("en","English (basic)","vosk-model-small-en-us-0.15","30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"),
   ES("es","Spanish","vosk-model-small-es-0.42","09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f");
   final String id,label,root,sha;
   Language(String id,String label,String root,String sha){this.id=id;this.label=label;this.root=root;this.sha=sha;}
