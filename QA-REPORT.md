@@ -151,7 +151,7 @@ Also corrected by code review: a typed draft was lost by tapping outside the dia
 
 - Data safety: 27/27 (`DataSafetyQa`, real files and JSON, mocked Android/Wear). All earlier suites unchanged; N05 now expects the receipt to be deleted too.
 - **First execution on Android**: 9/9 journeys on an Android 14 x86_64 emulator (`qa/device/run.sh`): draft survival, record to inbox, rebuilt recorder stays silent, edit/delete/recover/erase, backup round trip, 2,000 notes, two-minute limit, scheduled offline transcription with the real model, 48 dp targets. The emulator uses an x86_64 build, never the ARM64 APK.
-- 2,000-note inbox reload on that emulator: 969 ms to 323 ms. Still on the UI thread.
+- 2,000-note inbox reload on that emulator: 969 ms before, 323 and 581 ms in two runs after (shared CI hardware, single samples). Still on the UI thread.
 - The real on-device engine heard synthetic “Remind me to call the client on Monday” as “remind me to call that lie on it's on monday”. **Offline accuracy remains the main product blocker.** Review-before-filing is still necessary.
 
 Not tested: any physical phone or watch, the watch build at runtime, a real microphone with speech, Data Layer transport, widget/tile/complication, battery use, signed upgrades. Emulator screenshots are uploaded as a CI artifact and have not been visually reviewed. The classifier and its holdout (17/30) are unchanged.
