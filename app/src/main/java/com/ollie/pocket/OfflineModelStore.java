@@ -10,12 +10,18 @@ import java.util.zip.*;
 final class OfflineModelStore {
  static final long MAX_ZIP=75L*1024*1024, MAX_EXTRACTED=200L*1024*1024;
  static final int MAX_ENTRIES=1024;
+ static final String WHISPER_FILE="model.bin";
  enum Language {
-  EN("en","English","vosk-model-small-en-us-0.15","30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"),
+  EN_WHISPER("en-whisper","English (Whisper)","ggml-base.en-q5_1","4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f"),
+  EN("en","English (Vosk)","vosk-model-small-en-us-0.15","30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"),
   ES("es","Spanish","vosk-model-small-es-0.42","09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f");
   final String id,label,root,sha;
   Language(String id,String label,String root,String sha){this.id=id;this.label=label;this.root=root;this.sha=sha;}
-  String url(){return "https://alphacephei.com/vosk/models/"+root+".zip";}
+  /** One model file rather than a Vosk archive. */
+  boolean whisper(){return this==EN_WHISPER;}
+  int megabytes(){return whisper()?60:40;}
+  // Fixed revision, and the pinned hash is checked before anything is installed.
+  String url(){return whisper()?"https://huggingface.co/ggerganov/whisper.cpp/resolve/f281eb45af861ab5e5297d23694b7d46e090c02c/"+root+".bin":"https://alphacephei.com/vosk/models/"+root+".zip";}
   static Language byId(String id){for(Language l:values())if(l.id.equals(id))return l;return null;}
  }
  interface Progress {void update(long bytes,long expected)throws IOException;}
@@ -23,8 +29,9 @@ final class OfflineModelStore {
  OfflineModelStore(File base)throws IOException{this.base=base;if(!base.isDirectory()&&!base.mkdirs())throw new IOException("Cannot create language model folder");}
  File dir(Language lang){return new File(base,lang.root);}
  boolean ready(Language lang){if(lang==null||lang.sha.isEmpty())return false;File d=dir(lang);File marker=new File(d,".pocket-ready");
-  if(!marker.isFile()||marker.length()!=64||!structure(d))return false;
+  if(!marker.isFile()||marker.length()!=64||!structure(lang,d))return false;
   try(InputStream in=new FileInputStream(marker)){byte[] b=new byte[64];if(AudioSignal.readBlock(in,b)!=64||in.read()!=-1)return false;return lang.sha.equals(new String(b,java.nio.charset.StandardCharsets.US_ASCII));}catch(IOException e){return false;}}
+ static boolean structure(Language lang,File d){return lang.whisper()?nonempty(d,WHISPER_FILE):structure(d);}
  static boolean structure(File d){
   return nonempty(d,"am/final.mdl")&&nonempty(d,"conf/model.conf")&&nonempty(d,"conf/mfcc.conf")&&
    ((nonempty(d,"graph/HCLr.fst")&&nonempty(d,"graph/Gr.fst"))||nonempty(d,"graph/HCLG.fst"));
@@ -52,8 +59,9 @@ final class OfflineModelStore {
    String sha=AudioStore.hex(digest.digest());
    if(lang.sha.isEmpty()||!lang.sha.equals(sha))throw new IOException("Model checksum failed or not pinned");
    File model=new File(stage,"model");if(!model.mkdir())throw new IOException("Cannot create model directory");
-   extract(archive,model,lang.root);
-   if(!structure(model))throw new IOException("Model files missing or damaged");
+   // The hash above already proved these are the exact expected bytes.
+   if(lang.whisper())Files.move(archive.toPath(),new File(model,WHISPER_FILE).toPath());else extract(archive,model,lang.root);
+   if(!structure(lang,model))throw new IOException("Model files missing or damaged");
    try(FileOutputStream out=new FileOutputStream(new File(model,".pocket-ready"))){out.write(sha.getBytes(java.nio.charset.StandardCharsets.US_ASCII));out.getFD().sync();}
    File target=dir(lang);if(target.exists()){if(ready(lang))return target;throw new IOException("Incomplete model exists; remove it and retry");}
    Files.move(model.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE);

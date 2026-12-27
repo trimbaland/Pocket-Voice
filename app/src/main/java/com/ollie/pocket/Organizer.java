@@ -24,8 +24,8 @@ public final class Organizer {
  // Explicit, prefix-only filing commands override domain inference, not the note's kind.
  // Require a category boundary AND nonempty content. Never match e.g. "file under workload".
  private record Filing(String category,String body){}
- private static final Pattern FILE_EN=Pattern.compile("^(?:file|save|put|add) (?:(?:this note|this|it|a note|the note) )?(?:under|in|to) (?:my )?(inbox|ideas|work|personal|tasks)(?:\\s*[:,;–-]\\s*|\\s+)(.+)$",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
- private static final Pattern FILE_ES=Pattern.compile("^(?:guarda|archiva|pon|a[ñn]ade) (?:(?:esta nota|esto|la nota) )?(?:en|bajo) (?:mi )?(bandeja de entrada|ideas|trabajo|personal|tareas)(?:\\s*[:,;–-]\\s*|\\s+)(.+)$",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+ private static final Pattern FILE_EN=Pattern.compile("^(?:file|save|put|add) (?:(?:this note|this|it|a note|the note) )?(?:under|in|to) (?:my )?(inbox|ideas|work|personal|tasks)(?:\\s*[:,;.–-]\\s*|\\s+)(.+)$",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+ private static final Pattern FILE_ES=Pattern.compile("^(?:guarda|archiva|pon|a[ñn]ade) (?:(?:esta nota|esto|la nota) )?(?:en|bajo) (?:mi )?(bandeja de entrada|ideas|trabajo|personal|tareas)(?:\\s*[:,;.–-]\\s*|\\s+)(.+)$",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
  private static Filing filing(String d){
   for(Pattern pattern:new Pattern[]{FILE_EN,FILE_ES}){
    var m=pattern.matcher(d);if(!m.matches())continue;

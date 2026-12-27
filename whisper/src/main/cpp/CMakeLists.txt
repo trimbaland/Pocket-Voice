@@ -1,0 +1,47 @@
+cmake_minimum_required(VERSION 3.18)
+project(pocket_whisper LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+# whisper.cpp v1.9.6 (MIT), pinned to an exact commit. Statically linked; no other library is shipped.
+set(WHISPER_COMMIT 96ec4d9823e9d0211944172da35f9f29134af990)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+  # Quantised inference is several times slower without these instructions. WhisperEngine checks the
+  # processor before loading the library, so older phones keep Vosk instead of crashing.
+  set(GGML_CPU_ARM_ARCH "armv8.2-a+fp16+dotprod" CACHE STRING "" FORCE)
+elseif(ANDROID)
+  # Emulator only. Assume no more than the Android x86_64 baseline.
+  foreach(f AVX AVX2 BMI2 FMA F16C)
+    set(GGML_${f} OFF CACHE BOOL "" FORCE)
+  endforeach()
+endif()
+
+if(WHISPER_SOURCE)
+  add_subdirectory(${WHISPER_SOURCE} whisper EXCLUDE_FROM_ALL)
+else()
+  include(FetchContent)
+  FetchContent_Declare(whispercpp GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp.git GIT_TAG ${WHISPER_COMMIT})
+  FetchContent_GetProperties(whispercpp)
+  if(NOT whispercpp_POPULATED)
+    FetchContent_Populate(whispercpp)
+    add_subdirectory(${whispercpp_SOURCE_DIR} ${whispercpp_BINARY_DIR} EXCLUDE_FROM_ALL)
+  endif()
+endif()
+
+add_library(pocket_whisper SHARED pocket_whisper.cpp)
+if(NOT ANDROID)
+  find_package(JNI REQUIRED)
+  target_include_directories(pocket_whisper PRIVATE ${JNI_INCLUDE_DIRS})
+endif()
+target_link_libraries(pocket_whisper PRIVATE whisper)
+if(ANDROID)
+  # Only our JNI entry point is visible. 16 KB pages are required by newer phones.
+  target_link_options(pocket_whisper PRIVATE -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -Wl,--gc-sections)
+endif()

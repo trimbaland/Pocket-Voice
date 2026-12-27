@@ -17,7 +17,8 @@ final class OfflineTranscription {
  static OfflineModelStore.Language selected(Context c){return OfflineModelStore.Language.byId(Notes.prefs(c).getString("offline_language",""));}
  // The preference remains authoritative even if the configured model is missing: never silently switch to cloud.
  static boolean preferred(Context c){return supported(c)&&Notes.prefs(c).getBoolean("offline_auto",false);}
- static boolean ready(Context c,OfflineModelStore.Language l){try{return supported(c)&&models(c).ready(l);}catch(Exception e){return false;}}
+ static boolean offered(Context c,OfflineModelStore.Language l){return supported(c)&&OfflineEngine.supports(l);}
+ static boolean ready(Context c,OfflineModelStore.Language l){try{return offered(c,l)&&models(c).ready(l);}catch(Exception e){return false;}}
  static boolean present(Context c,OfflineModelStore.Language l){try{return supported(c)&&models(c).dir(l).exists();}catch(Exception e){return false;}}
  static String status(){return progress;}
  static boolean installing(){return !installing.isEmpty();}
@@ -33,7 +34,7 @@ final class OfflineTranscription {
   AudioSync.changed(c);AudioSync.retry(c,false);
  }
  static synchronized void download(Context context,OfflineModelStore.Language lang){
-  if(!supported(context)||lang==null||installing())return;
+  if(!offered(context,lang)||installing())return;
   Context c=context.getApplicationContext();installing=lang.id;progress="Preparing "+lang.label+"…";CANCEL.set(false);AudioSync.changed(c);
   EXEC.execute(()->{
    HttpURLConnection conn=null;
@@ -43,8 +44,16 @@ final class OfflineTranscription {
     File base=new File(c.getFilesDir(),"speech-models");File[] abandoned=base.listFiles((d,n)->n.startsWith("model-install-"));
     if(abandoned!=null)for(File f:abandoned)OfflineModelStore.removeTree(f);
     if(!model.ready(lang)){
-     conn=(HttpURLConnection)new URL(lang.url()).openConnection();
-     conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(20000);conn.setReadTimeout(30000);conn.setRequestMethod("GET");
+     URL address=new URL(lang.url());
+     // The model host hands large files to a delivery network. HTTPS only; the pinned hash decides what is accepted.
+     for(int hop=0;;hop++){
+      conn=(HttpURLConnection)address.openConnection();
+      conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(20000);conn.setReadTimeout(30000);conn.setRequestMethod("GET");
+      int code=conn.getResponseCode();if(code!=301&&code!=302&&code!=303&&code!=307&&code!=308)break;
+      String next=conn.getHeaderField("Location");conn.disconnect();
+      if(next==null||hop>=4)throw new IOException("Download unavailable");
+      address=new URL(address,next);if(!"https".equals(address.getProtocol()))throw new IOException("Insecure download refused");
+     }
      if(conn.getResponseCode()!=200)throw new IOException("Download unavailable");
      long expected=conn.getContentLengthLong();long[] last={-1};
      try(InputStream in=conn.getInputStream()){
