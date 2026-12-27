@@ -2,10 +2,12 @@ plugins { id 'com.android.application' }
 android {
   namespace 'com.ollie.pocket'
   compileSdk 35
-  defaultConfig { applicationId 'com.ollie.pocket'; minSdk 28; targetSdk 34; versionCode 8; versionName '1.6-alpha.2' }
+  defaultConfig { applicationId 'com.ollie.pocket'; minSdk 28; targetSdk 34; versionCode 9; versionName '1.7-alpha.1' }
+  // Phones are ARM64. The emulator used by CI needs -Pemulator; never distribute that build.
+  defaultConfig { testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
   flavorDimensions 'device'
   productFlavors {
-    phone { dimension 'device'; ndk { abiFilters 'arm64-v8a' } }
+    phone { dimension 'device'; ndk { abiFilters(*(project.hasProperty('emulator') ? ['x86_64'] : ['arm64-v8a'])) } }
     watch { dimension 'device' }
   }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -16,4 +18,7 @@ dependencies {
   phoneImplementation 'com.alphacephei:vosk-android:0.3.75@aar'
   phoneImplementation 'net.java.dev.jna:jna:5.18.1@aar'
   phoneImplementation 'androidx.work:work-runtime:2.10.1'
+  androidTestImplementation 'androidx.test:runner:1.6.2'
+  androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+  androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
 }

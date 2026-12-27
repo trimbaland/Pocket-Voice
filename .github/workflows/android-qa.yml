@@ -47,11 +47,12 @@ jobs:
         run: |
           curl --fail --silent --show-error --location https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o qa/json.jar
           mkdir -p qa/build/native
-          javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener,AudioStore,AudioSync,AudioTranscription,OfflineModelStore,OfflineTranscription,AudioSignal,TranscriptReview,TranscriptionQueue}.java qa/test/{NativeLogicTestV11,AudioSyncTest,OfflineQa,QueueQa}.java
+          javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener,AudioStore,AudioSync,AudioTranscription,OfflineModelStore,OfflineTranscription,AudioSignal,TranscriptReview,TranscriptionQueue,Backup,NoteSearch}.java qa/test/{NativeLogicTestV11,AudioSyncTest,OfflineQa,QueueQa,DataSafetyQa}.java
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.NativeLogicTestV11 | tee qa/build/results/native.tsv
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.AudioSyncTest | tee qa/build/results/audio-sync.tsv
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.OfflineQa | tee qa/build/results/offline-qa.tsv
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.QueueQa | tee qa/build/results/queue-qa.tsv
+          java -cp qa/build/native:qa/json.jar com.ollie.pocket.DataSafetyQa | tee qa/build/results/data-safety.tsv
       - name: Locate hosted Android SDK 35
         shell: bash
         run: |
@@ -80,6 +81,46 @@ jobs:
             app/build/outputs/apk/phone/debug/app-phone-debug.apk
             app/build/outputs/apk/watch/debug/app-watch-debug.apk
           if-no-files-found: error
+  android-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Fetch the real speech model and generate a synthetic spoken note
+        shell: bash
+        run: |
+          A=app/src/androidTestPhone/assets; mkdir -p "$A"
+          curl --fail --silent --show-error --retry 2 --max-time 180 --max-filesize 78643200 https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip -o "$A/model.zip"
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends espeak-ng sox
+          espeak-ng -v en-us -s 140 -w /tmp/speech.wav 'Remind me to call the client on Monday'
+          sox /tmp/speech.wav -t raw -r 16000 -c 1 -b 16 -e signed-integer -L "$A/speech.pcm"
+      - name: Build emulator APK and tests
+        shell: bash
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          gradle --no-daemon -Pemulator :app:assemblePhoneDebug :app:assemblePhoneDebugAndroidTest
+      - name: Run the app on Android 14
+        shell: bash
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          qa/device/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pocket-emulator-qa
+          path: qa/build/device/
   web-regression:
     runs-on: ubuntu-latest
     steps:

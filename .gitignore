@@ -19,3 +19,5 @@ qa/json.jar
 *backup*.json
 .env.*
 qa/browser/node_modules/
+app/src/androidTestPhone/assets/
+*Pocket-backup*.zip

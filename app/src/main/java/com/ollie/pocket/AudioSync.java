@@ -55,6 +55,10 @@ final class AudioSync {
    if(!AudioStore.validId(id)||!AudioStore.validId(attempt)||!sha.matches("[0-9a-f]{64}"))return;
    if(!Notes.isWatch(ctx)&&path.equals("/pocket/audio/"+id)){
     long bytes=map.getLong("bytes",0);Asset asset=map.getAsset("pcm");if(asset==null||bytes<=0||bytes>AudioStore.MAX_BYTES||(bytes&1)!=0)return;
+    // Already received: acknowledge again without re-reading the asset. This also stops a recording the
+    // user deleted here from returning while the watch has not yet seen the receipt.
+    if(Notes.erased(ctx,id)){acknowledge(ctx,id,attempt,sha);return;}
+    if(attempt.equals(Notes.prefs(ctx).getString("audio_received_"+id,""))&&(store(ctx).get(id)!=null||"yes".equals(Notes.prefs(ctx).getString("audio_deleted_"+id,"")))){acknowledge(ctx,id,attempt,sha);return;}
     String token=id+"/"+attempt;if(!RECEIVING.add(token))return;
     Wearable.getDataClient(ctx).getFdForAsset(asset).addOnSuccessListener(response->{
      // Read and hash the asset off the UI thread. Ack is sent only AFTER durable local publication.
@@ -63,10 +67,9 @@ final class AudioSync {
        if(in==null)throw new IOException("No asset");
        AudioStore.Clip clip=store(ctx).receive(id,bytes,sha,in);
        long created=map.getLong("created",clip.created());if(created>0&&created<=System.currentTimeMillis()+86400000L)clip.file().setLastModified(created);
-       if(!Notes.prefs(ctx).edit().putString("audio_source_"+id,"Watch").commit())throw new IOException("Cannot save audio source");
+       if(!Notes.prefs(ctx).edit().putString("audio_source_"+id,"Watch").putString("audio_received_"+id,attempt).remove("audio_deleted_"+id).commit())throw new IOException("Cannot save audio source");
        clip=store(ctx).get(id);
-       PutDataMapRequest ack=PutDataMapRequest.create("/pocket/audioAck/"+id);DataMap a=ack.getDataMap();a.putString("id",id);a.putString("attempt",attempt);a.putString("sha",sha);
-       Wearable.getDataClient(ctx).putDataItem(ack.asPutDataRequest().setUrgent());
+       acknowledge(ctx,id,attempt,sha);
        CaptureWork.schedule(ctx,clip);changed(ctx);
       }catch(Exception e){Notes.prefs(ctx).edit().putString("audio_store_error","Audio transfer incomplete; watch keeps the original.").apply();changed(ctx);}
       finally{try{response.release();}finally{RECEIVING.remove(token);}}
@@ -75,15 +78,24 @@ final class AudioSync {
    }else if(Notes.isWatch(ctx)&&path.equals("/pocket/audioAck/"+id)){
     EXEC.execute(()->{try{
      if(!attempt.equals(Notes.prefs(ctx).getString("audio_attempt_"+id,"")))return;
+     Uri receipt=Uri.parse("wear://*"+path),payload=Uri.parse("wear://*/pocket/audio/"+id);
+     // Receipts are replayed on every app open; do not hash the audio or redraw again.
+     if(delivered(ctx,id)){Wearable.getDataClient(ctx).deleteDataItems(payload,DataClient.FILTER_LITERAL);Wearable.getDataClient(ctx).deleteDataItems(receipt,DataClient.FILTER_LITERAL);return;}
      AudioStore.Clip clip=store(ctx).get(id);if(clip==null||!sha.equals(AudioStore.hash(clip)))return;
      if(!Notes.prefs(ctx).edit().putString("audio_ack_"+id,"yes").commit())return;
-     Wearable.getDataClient(ctx).deleteDataItems(Uri.parse("wear://*/pocket/audio/"+id),DataClient.FILTER_LITERAL);Notes.prefs(ctx).edit().remove("audio_store_error").apply();changed(ctx);retry(ctx,false);
+     Wearable.getDataClient(ctx).deleteDataItems(payload,DataClient.FILTER_LITERAL);Wearable.getDataClient(ctx).deleteDataItems(receipt,DataClient.FILTER_LITERAL);Notes.prefs(ctx).edit().remove("audio_store_error").apply();changed(ctx);retry(ctx,false);
     }catch(Exception ignored){}});
    }
   }catch(Exception ignored){}
  }
+ private static void acknowledge(Context c,String id,String attempt,String sha){
+  PutDataMapRequest ack=PutDataMapRequest.create("/pocket/audioAck/"+id);DataMap a=ack.getDataMap();a.putString("id",id);a.putString("attempt",attempt);a.putString("sha",sha);
+  Wearable.getDataClient(c).putDataItem(ack.asPutDataRequest().setUrgent());
+ }
  /** Only releases the local copy. Already delivered audio stays on the paired phone. */
  static void delete(Context c,String id)throws IOException{
+  // Record the deletion first, so an interrupted delete can be repeated but never silently undone.
+  if(!Notes.isWatch(c)&&!Notes.prefs(c).edit().putString("audio_deleted_"+id,"yes").commit())throw new IOException("Cannot record deletion");
   synchronized(Notes.class){store(c).delete(id);}
   if(!Notes.isWatch(c))CaptureWork.cancel(c,id);
   Notes.prefs(c).edit().remove("audio_ack_"+id).remove("audio_attempt_"+id).remove("audio_failure_"+id).remove("cloud_attempt_"+id).remove("offline_failure_"+id).remove("offline_attempt_"+id).remove("audio_source_"+id).apply();

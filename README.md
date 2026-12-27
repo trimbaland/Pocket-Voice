@@ -1,7 +1,7 @@
 # Pocket Voice
 A lightweight voice inbox for Android phones and Wear OS watches. Capture a thought, get a transcript, and organise it into Ideas, Work, Personal, Tasks or Inbox.
 
-**Development candidate alpha 1.6-alpha.2 — not a production release.** Public source does not mean public notes.
+**Development candidate alpha 1.7-alpha.1 — not a production release.** Public source does not mean public notes.
 
 ## What works in the alpha
 - Phone: capture from the app, a thin 2×1 home-screen widget (34 dp visual capsule), or Quick Settings tile.
@@ -11,7 +11,9 @@ A lightweight voice inbox for Android phones and Wear OS watches. Capture a thou
 - Watch stores audio before Data Layer asset transfer; a SHA-256 verified durable phone copy is acknowledged. Transcript-only dictation keeps its existing transfer path. Mocks cover retries, dedup and acknowledgements; physical transport not yet verified.
 - Optional free local file transcription on ARM64 Android phones using Vosk. Download and activate one of the English/Spanish language models (~40 MB each) in Offline transcription settings. Watch records and transfers audio; it does not run the engine. No audio upload or paid API required for local inference. Experimental recognizer: unverified text stays in Inbox until confirmed/corrected; original recognition and audio are retained.
 - Optional AI clean-up and file transcription with the user's own OpenAI API key. Separate switches are off by default for new installs. Audio transcription uses file uploads (and separate billing); direct dictation does not save audio. Enabling automatic transcription processes existing eligible recordings too. Do not send sensitive work or personal notes without permission.
-- Transcript-only JSON backup/import; individual audio WAV export from Recordings. No bulk recording backup. Optional configurable HTTPS web inbox address; no automatic phone-to-web sync.
+- One-file ZIP backup of every note and recording (WAV), with checksum-verified restore; text-only JSON export and individual WAV export also available. Backups are **not encrypted**: store them somewhere private.
+- Recordings without a transcript appear in the inbox. Deleted notes stay recoverable until erased. Note text is editable; the captured original is kept.
+- Optional configurable HTTPS web inbox address; no automatic phone-to-web sync.
 
 ## Build
 Use JDK 17, Android SDK 35, Gradle 8.9 and Android Gradle Plugin 8.7.3.
@@ -24,7 +26,7 @@ Run `gradle :app:assemblePhoneDebug :app:assembleWatchDebug` or see the GitHub A
 4. Check the original transcript and edit misfiled notes. In settings, optionally add a web inbox address.
 
 ## Quality gates
-Read [QA report](QA-REPORT.md) and [contributor instructions](AGENTS.md). CI checks classifying known examples and mocked persistence/transfer, builds both APKs, gates web regression tests, and explores desktop speech recognition quality. The independent holdout and real-device checks are explicitly not release-passing.
+Read [QA report](QA-REPORT.md) and [contributor instructions](AGENTS.md). CI checks classifying known examples and mocked persistence/transfer, builds both APKs, runs nine journeys of the phone app on an Android 14 emulator, gates web regression tests, and explores desktop speech recognition quality. The independent holdout and real-device checks are explicitly not release-passing.
 
 ## Web prototype
 The code snapshot in `qa/v1-web` is for testing only. Its identity header relies on a trusted authenticated hosting gateway that strips client-supplied identity headers. It is **not safe to deploy directly on a public origin**. No live web service, private address, database or production notes are included. Automatic authenticated sync remains a future milestone.

@@ -65,6 +65,28 @@ final class Notes {
   for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);if(n==null||n.optBoolean("deleted")||n.optString("original").length()>MAX_TRANSCRIPT)continue;set(n,"attempt",UUID.randomUUID().toString());set(n,"sync","Waiting for phone");}
   write(c,a);retry(c);
  }
+ /** Recently deleted notes, newest deletion first. Their text is still recoverable. */
+ static List<JSONObject> trash(Context c){
+  List<JSONObject> out=new ArrayList<>();JSONArray a=all(c);
+  for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);if(n!=null&&n.optBoolean("deleted")&&!n.optBoolean("erased"))out.add(n);}
+  out.sort((x,y)->Long.compare(y.optLong("updated"),x.optLong("updated")));return out;
+ }
+ static boolean erased(Context c,String id){JSONObject n=get(c,id);return n!=null&&n.optBoolean("erased");}
+ /** Explicit, irreversible erase of already deleted notes. A blank marker keeps the ID, so a late
+  * watch delivery or an old backup cannot bring the note back. */
+ static synchronized int erase(Context c,Collection<String> ids){
+  JSONArray a=all(c);int count=0;
+  for(int i=0;i<a.length();i++){
+   JSONObject n=a.optJSONObject(i);if(n==null||!n.optBoolean("deleted")||n.optBoolean("erased")||!ids.contains(n.optString("id")))continue;
+   JSONObject blank=new JSONObject();
+   for(String key:new String[]{"id","created","source"})set(blank,key,n.opt(key));
+   for(String key:new String[]{"original","title"})set(blank,key,"");
+   set(blank,"category","Inbox");set(blank,"kind","Note");set(blank,"done",false);set(blank,"deleted",true);set(blank,"erased",true);
+   set(blank,"updated",Math.max(System.currentTimeMillis(),n.optLong("updated")+1));
+   try{a.put(i,blank);}catch(JSONException e){throw new IllegalStateException(e);}count++;
+  }
+  if(count>0)write(c,a);return count;
+ }
  record MergeResult(int imported,int invalid,int conflicts){}
  static boolean validText(JSONObject n,String key,boolean blankAllowed){
   Object raw=n.opt(key);return raw instanceof String&&((String)raw).length()<=MAX_TRANSCRIPT&&(blankAllowed||!((String)raw).trim().isEmpty());
