@@ -17,6 +17,7 @@ final class OfflineTranscription {
  // The preference remains authoritative even if the configured model is missing: never silently switch to cloud.
  static boolean preferred(Context c){return supported(c)&&selected(c)!=null&&Notes.prefs(c).getBoolean("offline_auto",false);}
  static boolean ready(Context c,OfflineModelStore.Language l){try{return supported(c)&&models(c).ready(l);}catch(Exception e){return false;}}
+ static boolean present(Context c,OfflineModelStore.Language l){try{return supported(c)&&models(c).dir(l).exists();}catch(Exception e){return false;}}
  static String status(){return progress;}
  static boolean installing(){return !installing.isEmpty();}
  static String failure(Context c,String id){return Notes.prefs(c).getString("offline_failure_"+id,"");}
@@ -76,6 +77,7 @@ final class OfflineTranscription {
  static void maybe(Context context,AudioStore.Clip clip,OfflineModelStore.Language lang,boolean explicit){
   if(!supported(context)||lang==null||Notes.get(context,clip.id())!=null)return;
   String id=clip.id(),prior=failure(context,id);
+  if(!explicit&&!AudioTranscription.busy(id)&&Notes.prefs(context).getBoolean("offline_attempt_"+id,false)){error(context,id,lang,"Previous transcription was interrupted. Retry manually; audio is saved.");AudioSync.changed(context);return;}
   if(!explicit&&(!preferred(context)||(!prior.isEmpty()&&prior.startsWith(lang.id+":"))))return;
   if(!ready(context,lang)){
    Notes.prefs(context).edit().putString("offline_failure_"+id,lang.id+":Download the "+lang.label+" model to transcribe.").apply();AudioSync.changed(context);return;
@@ -86,15 +88,17 @@ final class OfflineTranscription {
    try{
     if(Notes.get(c,id)!=null||AudioSync.store(c).get(id)==null||(!explicit&&(!preferred(c)||selected(c)!=lang)))return;
     if(!ready(c,lang))throw new IOException("Model unavailable");
-    if(!explicit&&!AudioSignal.audible(clip)){error(c,id,lang,"Too quiet or short. Listen to the recording or retry explicitly.");return;}
+    boolean audible=AudioSignal.audible(clip);
+    if(!explicit&&!audible){error(c,id,lang,"Too quiet or short. Listen to the recording or retry explicitly.");return;}
+    if(!Notes.prefs(c).edit().putBoolean("offline_attempt_"+id,true).commit())throw new IOException("Cannot persist inference attempt");
     OfflineEngine.Result got=OfflineEngine.transcribe(models(c).dir(lang),clip);
     String transcript=got.text().trim();
     if(transcript.isEmpty()||transcript.length()>Notes.MAX_TRANSCRIPT){error(c,id,lang,"No usable words recognised. Listen or enter a transcript.");return;}
     if(!explicit&&(!preferred(c)||selected(c)!=lang))return;
-    if(AudioSync.store(c).get(id)!=null)AudioTranscription.saveText(c,clip,transcript,"On-device",got.confidence()<0.80);
+    if(AudioSync.store(c).get(id)!=null)AudioTranscription.saveText(c,clip,transcript,"On-device",!audible||!Double.isFinite(got.confidence())||got.confidence()<0.80);
     Notes.prefs(c).edit().remove("offline_failure_"+id).remove("audio_failure_"+id).apply();
    }catch(LinkageError|Exception e){error(c,id,lang,"Offline transcription failed. Original audio saved; retry or choose another method.");}
-   finally{AudioTranscription.release(id);AudioSync.changed(c);}
+   finally{Notes.prefs(c).edit().remove("offline_attempt_"+id).commit();AudioTranscription.release(id);AudioSync.changed(c);}
   });
  }
  private static void error(Context c,String id,OfflineModelStore.Language l,String msg){Notes.prefs(c).edit().putString("offline_failure_"+id,l.id+":"+msg).apply();}

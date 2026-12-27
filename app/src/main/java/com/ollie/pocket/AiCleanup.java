@@ -37,7 +37,7 @@ final class AiCleanup {
  }
  static void pending(Context c){if(!enabled(c)||Notes.isWatch(c))return;JSONArray a=Notes.all(c);for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);if(n!=null)maybe(c,n);}}
  static void maybe(Context c,JSONObject n){
-  String id=n.optString("id");if(Notes.isWatch(c)||!enabled(c)||n.optBoolean("deleted")||!n.optString("treatment").equals("Offline")||!RUNNING.add(id))return;
+  String id=n.optString("id");if(Notes.isWatch(c)||!enabled(c)||n.optBoolean("deleted")||n.optBoolean("transcript_review")||!n.optString("treatment").equals("Offline")||!RUNNING.add(id))return;
   Context ctx=c.getApplicationContext();
   EXEC.execute(()->{
    HttpURLConnection conn=null;

@@ -49,8 +49,8 @@ final class AudioTranscription {
   JSONObject note;
   synchronized(Notes.class){
    if(Notes.get(ctx,clip.id())!=null)return false;
-   note=Notes.make(clip.id(),raw,Notes.prefs(ctx).getString("audio_source_"+clip.id(),"Phone"),clip.created());Notes.set(note,"sync","Saved on phone");Notes.set(note,"transcription",engine);if(review)Notes.set(note,"review",true);Notes.put(ctx,note);
+   note=Notes.make(clip.id(),raw,Notes.prefs(ctx).getString("audio_source_"+clip.id(),"Phone"),clip.created());Notes.set(note,"sync","Saved on phone");Notes.set(note,"transcription",engine);if(review)Notes.set(note,"review",true);if("On-device".equals(engine))TranscriptReview.pending(note);Notes.put(ctx,note);
   }
-  AiCleanup.maybe(ctx,note);AudioSync.changed(ctx);return true;
+  if(!note.optBoolean("transcript_review"))AiCleanup.maybe(ctx,note);AudioSync.changed(ctx);return true;
  }
 }

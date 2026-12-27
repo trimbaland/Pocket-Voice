@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Recording archive and recovery surface, independent of transcript list. */
 public final class AudioReviewActivity extends Activity {
- private LinearLayout list;private boolean watch,registered;private String exportId="";
+ private LinearLayout list;private boolean watch,registered,openedRecording;private String exportId="";
  private MediaPlayer player;private File playFile;
  private final BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){refresh();}};
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -25,7 +25,7 @@ public final class AudioReviewActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(MainActivity.BG);scroll.addView(base);setContentView(scroll);
   if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,new IntentFilter(Notes.ACTION),Context.RECEIVER_NOT_EXPORTED);else registerReceiver(receiver,new IntentFilter(Notes.ACTION));registered=true;
  }
- @Override protected void onResume(){super.onResume();refresh();}
+ @Override protected void onResume(){super.onResume();refresh();if(!openedRecording){openedRecording=true;String id=getIntent().getStringExtra("recording_id");if(AudioStore.validId(id))try{AudioStore.Clip clip=AudioSync.store(this).get(id);if(clip!=null)details(clip);}catch(Exception ignored){}}}
  @Override protected void onPause(){stopPlayback();super.onPause();}
  @Override protected void onDestroy(){if(registered)unregisterReceiver(receiver);stopPlayback();super.onDestroy();}
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("exportId",exportId);}
@@ -41,7 +41,7 @@ public final class AudioReviewActivity extends Activity {
    list.addView(label(watch?"Recordings stay on watch until you delete them.":"Recordings stay on this phone until you delete them. Tap one to listen, transcribe, or export.",13,MainActivity.MUTED));
    String error=Notes.prefs(this).getString("audio_store_error","");if(!error.isEmpty())list.addView(label(error,12,0xfff4cb87));
    for(AudioStore.Clip clip:clips){
-    JSONObject note=Notes.get(this,clip.id());String state=watch?(AudioSync.delivered(this,clip.id())?"Delivered":"Waiting for phone"):note!=null?(note.optBoolean("deleted")?"Transcript deleted":"Transcribed"):AudioTranscription.busy(clip.id())?"Transcribing…":(AudioTranscription.failure(this,clip.id()).isEmpty()&&OfflineTranscription.failure(this,clip.id()).isEmpty())?"Awaiting transcript":"Needs retry";
+    JSONObject note=Notes.get(this,clip.id());String state=watch?(AudioSync.delivered(this,clip.id())?"Delivered":"Waiting for phone"):note!=null?(note.optBoolean("deleted")?"Transcript deleted":note.optBoolean("transcript_review")?"Review transcript":"Transcribed"):AudioTranscription.busy(clip.id())?"Transcribing…":(AudioTranscription.failure(this,clip.id()).isEmpty()&&OfflineTranscription.failure(this,clip.id()).isEmpty())?"Awaiting transcript":"Needs retry";
     String date=new SimpleDateFormat("d MMM · HH:mm",Locale.UK).format(new Date(clip.created()));
     String title=note==null?"Voice recording":note.optString("title","Voice recording");
     if(!watch&&note==null&&!AudioTranscription.busy(clip.id())){String err=OfflineTranscription.readableFailure(this,clip.id());if(err.isEmpty())err=AudioTranscription.failure(this,clip.id());if(!err.isEmpty())state=err;}
@@ -54,6 +54,7 @@ public final class AudioReviewActivity extends Activity {
  private void details(AudioStore.Clip clip){
   stopPlayback();JSONObject note=Notes.get(this,clip.id());ArrayList<String> actions=new ArrayList<>();actions.add("Play recording");
   if(!watch&&note==null){if(OfflineTranscription.supported(this)){for(OfflineModelStore.Language lang:OfflineModelStore.Language.values())if(OfflineTranscription.ready(this,lang))actions.add("Transcribe offline · "+lang.label);actions.add("Offline transcription setup");}actions.add("Transcribe with AI");actions.add("Enter transcript manually");}
+  if(!watch&&note!=null&&!note.optBoolean("deleted"))actions.add("Review / correct transcript");
   if(!watch)actions.add("Export WAV");
   if(watch&&!AudioSync.delivered(this,clip.id()))actions.add("Retry to phone");
   actions.add("Delete local recording");
@@ -66,11 +67,18 @@ public final class AudioReviewActivity extends Activity {
      if(!AiCleanup.hasKey(this)){new AlertDialog.Builder(this).setMessage("Add your OpenAI API key in Pocket settings. The recording is safely stored. You can also enter a transcript manually.").setPositiveButton("OK",null).show();break;}
      new AlertDialog.Builder(this).setMessage("Send this recording to OpenAI for transcription? API usage is billed separately. Do not send sensitive recordings without permission.").setPositiveButton("Transcribe",(a,b)->{AudioTranscription.maybe(this,clip,true);refresh();}).setNegativeButton("Cancel",null).show();break;
     case "Enter transcript manually":manual(clip);break;
+    case "Review / correct transcript":correct(clip);break;
     case "Export WAV":exportId=clip.id();try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("audio/wav").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Pocket-recording-"+clip.id()+".wav"),63);}catch(ActivityNotFoundException e){Toast.makeText(this,"File export unavailable",Toast.LENGTH_LONG).show();}break;
     case "Retry to phone":AudioSync.send(this,clip);break;
     case "Delete local recording":new AlertDialog.Builder(this).setTitle("Delete recording?").setMessage(watch?"This removes the watch copy. Any audio already delivered to the phone remains there. Undelivered audio may be lost.":"This permanently removes the local audio. Any saved transcript is kept.").setPositiveButton("Delete",(a,b)->{try{AudioSync.delete(this,clip.id());refresh();}catch(Exception e){Toast.makeText(this,"Could not delete recording",Toast.LENGTH_LONG).show();}}).setNegativeButton("Cancel",null).show();break;
    }
   }).setNegativeButton("Close",null).create();d.show();
+ }
+ private void correct(AudioStore.Clip clip){
+  JSONObject note=Notes.get(this,clip.id());if(note==null||note.optBoolean("deleted"))return;
+  EditText field=new EditText(this);field.setMinLines(4);field.setText(TranscriptReview.effective(note));field.setSelection(field.getText().length());
+  AlertDialog d=new AlertDialog.Builder(this).setTitle("Confirm or correct transcript").setMessage("Check the words against the recording. Saving will refile this note from the confirmed text. The original recognition and audio are retained.").setView(field).setPositiveButton("Confirm & organise",null).setNeutralButton("Listen",(a,b)->play(clip)).setNegativeButton("Cancel",null).create();
+  d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String raw=field.getText().toString();try{if(!TranscriptReview.confirm(this,clip.id(),raw)){field.setError("Note is no longer available");return;}d.dismiss();refresh();}catch(Exception e){field.setError("Enter 1–12,000 characters; recording retained");}}));d.show();
  }
  private void manual(AudioStore.Clip clip){
   EditText field=new EditText(this);field.setMinLines(3);field.setHint("Enter the words from this recording");

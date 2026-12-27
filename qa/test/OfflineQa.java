@@ -31,7 +31,7 @@ public class OfflineQa {
  static void modelFixture(Context c,OfflineModelStore.Language l)throws Exception{
   File target=OfflineTranscription.models(c).dir(l);
   for(String name:new String[]{"am/final.mdl","conf/model.conf","conf/mfcc.conf","graph/HCLr.fst","graph/Gr.fst",".pocket-ready"}){
-   File f=new File(target,name);f.getParentFile().mkdirs();Files.write(f.toPath(),new byte[]{1});
+   File f=new File(target,name);f.getParentFile().mkdirs();Files.write(f.toPath(),name.equals(".pocket-ready")?l.sha.getBytes(java.nio.charset.StandardCharsets.US_ASCII):new byte[]{1});
   }
  }
  public static void main(String[] args)throws Exception{
@@ -50,7 +50,9 @@ public class OfflineQa {
   check("M05",rejects(()->ms.install(lang,new ByteArrayInputStream(good),OfflineModelStore.MAX_ZIP+1,null))&&!ms.ready(lang),"Oversized download blocked");
   check("M06",rejects(()->ms.install(lang,new ByteArrayInputStream(good),good.length+1,null))&&!ms.ready(lang),"Truncated download is not installed");
   check("M07",rejects(()->ms.install(lang,new ByteArrayInputStream(good),good.length,(n,total)->{throw new InterruptedIOException("cancel");}))&&!ms.ready(lang),"Cancelled install is not published");
-  check("M08",!OfflineModelStore.structure(badDir)||!ms.ready(lang),"Failed staging never appears ready");
+  check("M08",!ms.ready(lang)&&ms.dir(lang).exists()==false,"Failed staging never appears ready");
+  check("M09",rejects(()->ms.install(lang,new ByteArrayInputStream(good),good.length,null))&&!ms.ready(lang),"Altered/unpinned archive is rejected before publishing");
+  Files.write(bad.toPath(),zip(lang.root,lang.root+"/data-directory/"));check("M10",rejects(()->OfflineModelStore.extract(bad,badDir,lang.root)),"ZIP directory payload cannot bypass extracted-size limits");
   Context phone=new Context();AudioStore.Clip quiet=clip(phone,16000,5,false);AudioStore.Clip silence=clip(phone,16000,0,false);AudioStore.Clip dc=clip(phone,16000,500,true);AudioStore.Clip shortClip=clip(phone,1600,2000,false);AudioStore.Clip speech=clip(phone,16000,1000,false);
   check("Q01",!AudioSignal.audible(silence),"Digital silence not automatically transcribed");
   check("Q02",!AudioSignal.audible(quiet),"Very quiet signal held for manual review");
@@ -66,8 +68,9 @@ public class OfflineQa {
   OfflineTranscription.route(phone,silence);
   check("T02",until(()->!OfflineTranscription.failure(phone,silence.id()).isEmpty())&&Notes.get(phone,silence.id())==null&&OfflineEngine.calls==0,"Silence produces no fake task and no engine call");
   OfflineTranscription.route(phone,speech);
-  check("T03",until(()->Notes.get(phone,speech.id())!=null)&&Notes.get(phone,speech.id()).optString("transcription").equals("On-device")&&Notes.get(phone,speech.id()).optBoolean("review"),"Local result retained with provenance and low-confidence review");
+  check("T03",until(()->Notes.get(phone,speech.id())!=null)&&Notes.get(phone,speech.id()).optString("transcription").equals("On-device")&&Notes.get(phone,speech.id()).optBoolean("review")&&Notes.get(phone,speech.id()).optString("category").equals("Inbox")&&Notes.get(phone,speech.id()).optBoolean("transcript_review"),"Local result retained in Inbox with provenance and mandatory transcript review");
   OfflineTranscription.route(phone,speech);check("T04",OfflineEngine.calls==1&&Notes.all(phone).length()==1,"Repeated route cannot duplicate note");
+  String original=Notes.get(phone,speech.id()).optString("original");check("T09",TranscriptReview.confirm(phone,speech.id(),"Make a note that I want to make a wardrobe app")&&Notes.get(phone,speech.id()).optString("original").equals(original)&&TranscriptReview.effective(Notes.get(phone,speech.id())).contains("wardrobe")&&Notes.get(phone,speech.id()).optString("category").equals("Ideas")&&!Notes.get(phone,speech.id()).optBoolean("transcript_review"),"Correction preserves raw recognition and refiles only after explicit confirmation");
   AudioStore.Clip race=clip(phone,16000,1000,false);OfflineEngine.start=new CountDownLatch(1);OfflineEngine.finish=new CountDownLatch(1);OfflineTranscription.maybe(phone,race,lang,true);
   check("T05",OfflineEngine.start.await(3,TimeUnit.SECONDS)&&AudioTranscription.busy(race.id())&&!AudioTranscription.claim(race.id()),"Shared claim prevents concurrent cloud/local duplicate");
   AudioTranscription.saveText(phone,race,"A manually corrected transcript");OfflineEngine.finish.countDown();
@@ -75,6 +78,7 @@ public class OfflineQa {
   OfflineEngine.start=null;OfflineEngine.finish=null;OfflineEngine.text="";
   AudioStore.Clip empty=clip(phone,16000,1000,false);OfflineTranscription.maybe(phone,empty,lang,true);
   check("T07",until(()->!OfflineTranscription.failure(phone,empty.id()).isEmpty())&&Notes.get(phone,empty.id())==null&&AudioSync.store(phone).get(empty.id())!=null,"Empty recognition retains audio without creating note");
+  AudioStore.Clip crash=clip(phone,16000,1000,false);phone.storage.put("offline_attempt_"+crash.id(),"true");int before=OfflineEngine.calls;OfflineTranscription.route(phone,crash);check("T10",!AudioTranscription.busy(crash.id())&&OfflineEngine.calls==before&&OfflineTranscription.failure(phone,crash.id()).contains("interrupted"),"Interrupted inference is held instead of entering a native crash retry loop");
   Context watch=new Context(true);check("T08",!OfflineTranscription.supported(watch),"Watch never runs local speech engine");
   System.err.println("Offline QA: "+pass+" pass / "+fail+" fail");System.exit(fail==0?0:1);
  }

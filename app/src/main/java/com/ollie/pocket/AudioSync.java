@@ -84,7 +84,7 @@ final class AudioSync {
  /** Only releases the local copy. Already delivered audio stays on the paired phone. */
  static void delete(Context c,String id)throws IOException{
   store(c).delete(id);
-  Notes.prefs(c).edit().remove("audio_ack_"+id).remove("audio_attempt_"+id).remove("audio_failure_"+id).remove("offline_failure_"+id).remove("audio_source_"+id).apply();
+  Notes.prefs(c).edit().remove("audio_ack_"+id).remove("audio_attempt_"+id).remove("audio_failure_"+id).remove("offline_failure_"+id).remove("offline_attempt_"+id).remove("audio_source_"+id).apply();
   if(Notes.isWatch(c))Wearable.getDataClient(c).deleteDataItems(Uri.parse("wear://*/pocket/audio/"+id),DataClient.FILTER_LITERAL);
   changed(c);
  }

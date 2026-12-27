@@ -11,8 +11,8 @@ final class OfflineModelStore {
  static final long MAX_ZIP=75L*1024*1024, MAX_EXTRACTED=200L*1024*1024;
  static final int MAX_ENTRIES=1024;
  enum Language {
-  EN("en","English","vosk-model-small-en-us-0.15",""),
-  ES("es","Spanish","vosk-model-small-es-0.42","");
+  EN("en","English","vosk-model-small-en-us-0.15","30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"),
+  ES("es","Spanish","vosk-model-small-es-0.42","09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f");
   final String id,label,root,sha;
   Language(String id,String label,String root,String sha){this.id=id;this.label=label;this.root=root;this.sha=sha;}
   String url(){return "https://alphacephei.com/vosk/models/"+root+".zip";}
@@ -22,7 +22,9 @@ final class OfflineModelStore {
  private final File base;
  OfflineModelStore(File base)throws IOException{this.base=base;if(!base.isDirectory()&&!base.mkdirs())throw new IOException("Cannot create language model folder");}
  File dir(Language lang){return new File(base,lang.root);}
- boolean ready(Language lang){if(lang==null)return false;File d=dir(lang);return new File(d,".pocket-ready").isFile()&&structure(d);}
+ boolean ready(Language lang){if(lang==null||lang.sha.isEmpty())return false;File d=dir(lang);File marker=new File(d,".pocket-ready");
+  if(!marker.isFile()||marker.length()!=64||!structure(d))return false;
+  try(InputStream in=new FileInputStream(marker)){byte[] b=new byte[64];if(AudioSignal.readBlock(in,b)!=64||in.read()!=-1)return false;return lang.sha.equals(new String(b,java.nio.charset.StandardCharsets.US_ASCII));}catch(IOException e){return false;}}
  static boolean structure(File d){
   return nonempty(d,"am/final.mdl")&&nonempty(d,"conf/model.conf")&&nonempty(d,"conf/mfcc.conf")&&
    ((nonempty(d,"graph/HCLr.fst")&&nonempty(d,"graph/Gr.fst"))||nonempty(d,"graph/HCLG.fst"));
@@ -48,7 +50,7 @@ final class OfflineModelStore {
     out.getFD().sync();
    }
    String sha=AudioStore.hex(digest.digest());
-   if(!lang.sha.isEmpty()&&!lang.sha.equals(sha))throw new IOException("Model checksum failed");
+   if(lang.sha.isEmpty()||!lang.sha.equals(sha))throw new IOException("Model checksum failed or not pinned");
    File model=new File(stage,"model");if(!model.mkdir())throw new IOException("Cannot create model directory");
    extract(archive,model,lang.root);
    if(!structure(model))throw new IOException("Model files missing or damaged");
@@ -65,7 +67,7 @@ final class OfflineModelStore {
    ZipEntry e;byte[] b=new byte[32768];
    while((e=zip.getNextEntry())!=null){
     if(++entries>MAX_ENTRIES)throw new IOException("Too many model entries");
-    String name=e.getName();if(name.equals(root+"/")){if(!e.isDirectory())throw new IOException("Invalid root");continue;}
+    String name=e.getName();if(name.equals(root+"/")){if(!e.isDirectory()||zip.read()!=-1)throw new IOException("Invalid root");continue;}
     if(!name.startsWith(root+"/")||name.contains("\\")||name.indexOf(0)>=0)throw new IOException("Unexpected model path");
     String relative=name.substring(root.length()+1);
     // Reject traversal (including paths which normalise back into the target), absolute names and marker injection.
@@ -73,7 +75,7 @@ final class OfflineModelStore {
     for(String part:relative.split("/",-1))if(part.equals(".")||part.equals(".."))throw new IOException("Invalid path segment");
     Path target=destination.resolve(relative).normalize();if(!target.startsWith(destination)||target.equals(destination))throw new IOException("Path escapes model");
     if(!seen.add(target.toString()))throw new IOException("Duplicate path");
-    if(e.isDirectory()){Files.createDirectories(target);continue;}
+    if(e.isDirectory()){if(zip.read()!=-1)throw new IOException("Directory contains data");Files.createDirectories(target);continue;}
     if(e.getSize()>MAX_EXTRACTED-total)throw new IOException("Model exceeds size cap");
     Files.createDirectories(target.getParent());
     try(FileOutputStream out=new FileOutputStream(target.toFile())){
