@@ -172,3 +172,15 @@ Same production native code and model as the phone, run on a desktop against 73 
 - Runs end to end on the Android 14 emulator through the real scheduled job. Machine text still waits for review.
 - Whisper adds punctuation, so “File under Work. Call the client” is now recognised as a filing command. Classifier results are otherwise unchanged (70/70, 17/30, 46/46).
 - The ARM64 library is compiled in CI but has never been executed; the emulator uses an x86_64 build. A physical phone test is the next gate.
+
+## 2.0-alpha.1 — simplified phone interface
+
+Prompted by first real-phone feedback on 1.8: "clunky, confusing and overly complicated". This is also the first evidence that the ARM64 build runs and transcribes on a physical phone. That note's transcript was nonsense; the spoken words and language are not known.
+
+- Removed from the home screen: hero panel, Type / dictate, Show completed, Recordings, category chips, counts, source, sync state, category headings, dates and the Review step.
+- Review is no longer a step. Unchecked transcripts keep their internal flag and stay unlabelled until a person edits or labels them.
+- Text and recording are one item: deleted, restored and erased together. A deleted recording without text is recoverable for the first time, including through a backup.
+- 12 new data-safety checks (41 in total): interrupted typing, no-op open/close, emptied notes, late transcripts, undo and permanent deletion.
+- Emulator journeys rewritten for the new screens. Layout was inspected by rebuilding the screens from geometry in the test log, not from real screenshots.
+
+Not tested: this version on a physical phone, TalkBack, large font sizes, tablets, or any watch.

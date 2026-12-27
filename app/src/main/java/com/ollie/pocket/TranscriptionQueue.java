@@ -26,7 +26,7 @@ final class TranscriptionQueue {
   return clip!=null&&mode!=Mode.NONE&&mode(c)==mode&&Notes.get(c,clip.id())==null&&unblocked(c,clip,mode);
  }
  private static boolean unblocked(Context c,AudioStore.Clip clip,Mode mode){
-  String id=clip.id();
+  String id=clip.id();if(Items.hidden(c,id))return false;
   if(mode==Mode.OFFLINE){
    var lang=OfflineTranscription.selected(c);
    String failure=OfflineTranscription.failure(c,id);
@@ -59,7 +59,7 @@ final class TranscriptionQueue {
   if(AudioTranscription.busy(id))return "Transcribing…";
   String error=OfflineTranscription.readableFailure(c,id);if(error.isEmpty())error=AudioTranscription.failure(c,id);
   if(!error.isEmpty())return error;
-  return mode(c)==Mode.NONE?"Tap to listen or add text":"Waiting to be transcribed";
+  return mode(c)==Mode.NONE?"No text yet":"Turning into text…";
  }
  static Outcome run(Context c,String id,Mode expected,BooleanSupplier stopped){
   if(stopped.getAsBoolean())return Outcome.RETRY;

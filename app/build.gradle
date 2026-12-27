@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
   namespace 'com.ollie.pocket'
   compileSdk 35
-  defaultConfig { applicationId 'com.ollie.pocket'; minSdk 28; targetSdk 34; versionCode 10; versionName '1.8-alpha.1' }
+  defaultConfig { applicationId 'com.ollie.pocket'; minSdk 28; targetSdk 34; versionCode 11; versionName '2.0-alpha.1' }
   // Phones are ARM64. The emulator used by CI needs -Pemulator; never distribute that build.
   defaultConfig { testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
   flavorDimensions 'device'

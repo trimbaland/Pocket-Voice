@@ -1,7 +1,7 @@
 # Pocket Voice
 A lightweight voice inbox for Android phones and Wear OS watches. Capture a thought, get a transcript, and organise it into Ideas, Work, Personal, Tasks or Inbox.
 
-**Development candidate alpha 1.8-alpha.1 — not a production release.** Public source does not mean public notes.
+**Development candidate alpha 2.0-alpha.1 — not a production release.** Public source does not mean public notes.
 
 ## What works in the alpha
 - Phone: capture from the app, a thin 2×1 home-screen widget (34 dp visual capsule), or Quick Settings tile.
@@ -30,6 +30,11 @@ Read [QA report](QA-REPORT.md) and [contributor instructions](AGENTS.md). CI che
 
 ## Web prototype
 The code snapshot in `qa/v1-web` is for testing only. Its identity header relies on a trusted authenticated hosting gateway that strips client-supplied identity headers. It is **not safe to deploy directly on a public origin**. No live web service, private address, database or production notes are included. Automatic authenticated sync remains a future milestone.
+
+## How the phone app works
+Home is your notes, a search bar and one bottom bar: **Write a note** or the microphone. A note is one full screen holding its recording and its text, and it saves itself when you leave. Press and hold cards to select several. Delete and archive can be undone; deleted notes stay in **Deleted** until removed for good. Labels, sharing and the original wording are under ⋮ inside a note. Settings holds speech to text, back up and restore; watch help, OpenAI, text export and the web inbox are under Advanced.
+
+A machine transcript appears as an ordinary note. It is not filed under a label automatically, and the captured wording and recording are kept when you edit it.
 
 ## Offline speech engine
 **English has two engines to choose from in Offline transcription.** *English (Whisper)* is a trial of a more accurate engine: [whisper.cpp](https://github.com/ggml-org/whisper.cpp) v1.9.6 (MIT, © The ggml authors), pinned to an exact commit and built into the phone app only, with the `base.en` q5_1 model (MIT, © OpenAI; about 60 MB, separate download, SHA-256 pinned). It needs an ARMv8.2 processor with dot-product and half-precision support (most phones since about 2019); others keep Vosk. *English (Vosk)* is smaller and faster. Spanish uses Vosk. Building the phone app now also needs the Android NDK and CMake.

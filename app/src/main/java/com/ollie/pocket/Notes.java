@@ -103,7 +103,7 @@ final class Notes {
   for(int i=0;i<a.length();i++){
    JSONObject n=a.optJSONObject(i);
    if(n==null||!(n.opt("id") instanceof String)||!validId(n.optString("id"))||!validText(n,"original",false)||!validText(n,"title",false)||(n.has("corrected")&&(!validText(n,"corrected",true)||(!n.optString("corrected").isEmpty()&&n.optString("corrected").trim().isEmpty())))||!Arrays.asList(Organizer.GROUPS).contains(n.optString("category"))||!Arrays.asList("Note","Idea","Task").contains(n.optString("kind"))||!exactTime(n,"created",maxFuture)||!exactTime(n,"updated",maxFuture)||n.optLong("updated")<n.optLong("created")){invalid++;continue;}
-   boolean invalidFlag=false;for(String flag:new String[]{"done","deleted","review","transcript_review","suspect_transcript"})if(n.has(flag)&&!(n.opt(flag) instanceof Boolean))invalidFlag=true;
+   boolean invalidFlag=false;for(String flag:new String[]{"done","deleted","review","transcript_review","suspect_transcript","titled"})if(n.has(flag)&&!(n.opt(flag) instanceof Boolean))invalidFlag=true;
    if(invalidFlag||(n.optBoolean("transcript_review")&&(!"Inbox".equals(n.optString("category"))||!"Note".equals(n.optString("kind"))))){invalid++;continue;}
    JSONObject prev=entries.get(n.optString("id"));
    // A UUID identifies one immutable capture. Never let a backup substitute the evidence.

@@ -48,7 +48,7 @@ final class Backup {
   List<AudioStore.Clip> clips=AudioSync.store(c).list();
   JSONArray audio=new JSONArray();
   try{
-   for(AudioStore.Clip clip:clips)audio.put(new JSONObject().put("id",clip.id()).put("bytes",clip.bytes()).put("created",clip.created()).put("sha",AudioStore.hash(clip)).put("source",Notes.prefs(c).getString("audio_source_"+clip.id(),"Phone")));
+   for(AudioStore.Clip clip:clips)audio.put(new JSONObject().put("id",clip.id()).put("bytes",clip.bytes()).put("created",clip.created()).put("sha",AudioStore.hash(clip)).put("source",Notes.prefs(c).getString("audio_source_"+clip.id(),"Phone")).put("deleted",Items.hidden(c,clip.id())));
   }catch(JSONException e){throw new IOException(e);}
   byte[] manifest=json(c,audio);
   ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(out,65536));
@@ -96,6 +96,7 @@ final class Backup {
   AudioStore.Clip clip=store.receive(id,bytes,info.optString("sha"),in);
   if(known)return false;
   long created=info.optLong("created");if(created>0&&created<=System.currentTimeMillis()+86400000L)clip.file().setLastModified(created);
+  if(info.optBoolean("deleted"))Items.delete(c,id,true);
   Notes.prefs(c).edit().putString("audio_source_"+id,"Watch".equals(info.optString("source"))?"Watch":"Phone").remove("audio_deleted_"+id).commit();
   return true;
  }

@@ -13,6 +13,8 @@
     <activity android:name=".RecorderActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"/>
     <activity android:name=".AudioReviewActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"/>
     <activity android:name=".OfflineSettingsActivity" android:exported="false"/>
+    <activity android:name=".SettingsActivity" android:exported="false"/>
+    <activity android:name=".NoteActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"/>
     <service android:name=".NoteListener" android:exported="true">
       <intent-filter><action android:name="com.google.android.gms.wearable.DATA_CHANGED"/><data android:scheme="wear" android:host="*" android:pathPrefix="/pocket/"/></intent-filter>
     </service>
