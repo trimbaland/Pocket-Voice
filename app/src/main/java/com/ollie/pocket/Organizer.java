@@ -21,6 +21,27 @@ public final class Organizer {
   }
   return d.trim().isEmpty()?input:d.trim();
  }
+ // Explicit, prefix-only filing commands override domain inference, not the note's kind.
+ // Require a category boundary AND nonempty content. Never match e.g. "file under workload".
+ private record Filing(String category,String body){}
+ private static final Pattern FILE_EN=Pattern.compile("^(?:file|save|put|add) (?:(?:this note|this|it|a note|the note) )?(?:under|in|to) (?:my )?(inbox|ideas|work|personal|tasks)(?:\\s*[:,;–-]\\s*|\\s+)(.+)$",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+ private static final Pattern FILE_ES=Pattern.compile("^(?:guarda|archiva|pon|a[ñn]ade) (?:(?:esta nota|esto|la nota) )?(?:en|bajo) (?:mi )?(bandeja de entrada|ideas|trabajo|personal|tareas)(?:\\s*[:,;–-]\\s*|\\s+)(.+)$",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+ private static Filing filing(String d){
+  for(Pattern pattern:new Pattern[]{FILE_EN,FILE_ES}){
+   var m=pattern.matcher(d);if(!m.matches())continue;
+   String body=m.group(2).trim();if(body.isEmpty()||!has(body,"[\\p{L}\\p{N}]"))return null;
+   String group=switch(m.group(1).toLowerCase(Locale.ROOT)){
+    case "inbox","bandeja de entrada" -> "Inbox";case "ideas" -> "Ideas";
+    case "work","trabajo" -> "Work";case "personal" -> "Personal";case "tasks","tareas" -> "Tasks";default -> "";
+   };
+   if(!group.isEmpty())return new Filing(group,body);
+  }
+  return null;
+ }
+ static String explicitCategory(String original){
+  if(original==null||original.isBlank())return "";
+  String text=words(original);Filing f=filing(text);if(f==null)f=filing(display(text));return f==null?"":f.category();
+ }
  // Strong context evidence; generic objects such as a bill or a train ticket are not inherently personal/work.
  private static final String WORK="\\b(?:for work|at work|work (?:task|idea|note|presentation|meeting|metrics)|nota de trabajo|para el trabajo|en el trabajo|clients?|coworkers?|sprints?|stakeholders?|roadmap|product team|managers?|colleagues?|activation|retention|meetings?|reuni[oó]n|quarterly|board|stand[ -]?up|retrospective|team|supplier|proposal|presentation|customer feedback|workplace|office|proyecto de trabajo|equipo|cliente|proveedor|presentaci[oó]n)\\b";
  private static final String PERSONAL="\\b(?:personal|child|children|kid(?:s)?|son|daughter|partner|spouse|husband|wife|sister|brother|parent(?:s)?|mother|father|mum|mom|dad|pet|dog|cat|vet|nursery|school|daycare|family|home|house|shopping|groceries|holiday|dentist|doctor|appointment|gym|workout|bathroom|kitchen|household|birthday|photos from|guarder[ií]a|m[eé]dico|familia|casa|dentista|vacaciones|recoger|hij[oa]|herman[oa]|perro|gato|veterinari[oa]|escuela|colegio)\\b";
@@ -37,7 +58,10 @@ public final class Organizer {
  private static final String IDEA="(?:^(?:work |personal )?(?:an? |new |another |quick )?(?:idea|concept|brainwave|prototype)\\b|\\b(?:i have (?:an?|a new) idea|idea for|idea para|new idea|se me ocurre|what if|imagine)\\b)";
  public static Result organize(String original){
   if(original==null||original.trim().isEmpty())throw new IllegalArgumentException("No transcript");
-  String text=words(original),d=display(text),lower=text.toLowerCase(Locale.ROOT);
+  String text=words(original),d=display(text);
+  Filing filing=filing(text);if(filing==null)filing=filing(d);
+  if(filing!=null){d=display(filing.body());text=filing.body();}
+  String lower=text.toLowerCase(Locale.ROOT);
   boolean work=has(lower,WORK),personal=has(lower,PERSONAL),project=has(lower,PROJECT),creative=has(lower,CREATIVE);
   boolean aspiration=has(lower,ASPIRATION),ideaCue=has(d,IDEA)||has(lower,"\\b(?:se me ocurre|idea para|i have an idea)\\b");
   boolean workExplicit=has(lower,"\\b(?:for work|at work|work (?:task|idea|note)|nota de trabajo|para el trabajo|en el trabajo)\\b")||has(d,"^work[ :,-]*[:,-]");
@@ -63,6 +87,11 @@ public final class Organizer {
   if(conflict)category="Inbox";
   boolean review=multi||conflict||category.equals("Inbox")||(!explicitTask&&!idea&&!negated&&!past);
   if(workExplicit&&personalExplicit){category="Inbox";review=true;}
+  if(filing!=null){
+   category=filing.category();
+   // An explicit choice resolves domain ambiguity, but does not invent an action.
+   review=multi||("Tasks".equals(category)&&!"Task".equals(kind));
+  }
   String title=d.replaceFirst("(?i)^(?:i (?:want|would like|need|have) to|i must|we need to|we should|we could|i've got to|got to)[ ,:]+","");
   title=title.replaceFirst("(?i)^(?:for work|work note|work task|personal note|idea)[ ,:]+","");
   title=title.replaceFirst("[.!?]+$","").trim();if(title.isEmpty())title=d;
@@ -72,4 +101,8 @@ public final class Organizer {
  }
  /** A remote model may suggest a category, but cannot turn local Note/Idea evidence into a task. */
  static boolean permitsAiKind(String original,String suggested){return !"Task".equals(suggested)||"Task".equals(organize(original).kind());}
+ static boolean permitsAiSuggestion(String original,String category,String kind){
+  String chosen=explicitCategory(original);
+  return permitsAiKind(original,kind)&&(chosen.isEmpty()||chosen.equals(category));
+ }
 }

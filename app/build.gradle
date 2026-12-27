@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
   namespace 'com.ollie.pocket'
   compileSdk 35
-  defaultConfig { applicationId 'com.ollie.pocket'; minSdk 28; targetSdk 34; versionCode 7; versionName '1.6-alpha.1' }
+  defaultConfig { applicationId 'com.ollie.pocket'; minSdk 28; targetSdk 34; versionCode 8; versionName '1.6-alpha.2' }
   flavorDimensions 'device'
   productFlavors {
     phone { dimension 'device'; ndk { abiFilters 'arm64-v8a' } }

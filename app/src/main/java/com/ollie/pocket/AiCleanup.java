@@ -55,7 +55,7 @@ final class AiCleanup {
     synchronized(Notes.class){JSONObject latest=Notes.get(ctx,id);
     if(latest!=null&&!latest.optBoolean("deleted")&&latest.optLong("updated")==n.optLong("updated")&&enabled(ctx)){
      // Do not accept an AI title/category that changes non-task evidence into an invented task.
-     if(!Organizer.permitsAiKind(latest.optString("original"),kind)){
+     if(!Organizer.permitsAiSuggestion(latest.optString("original"),cat,kind)){
       Notes.set(latest,"review",true);Notes.set(latest,"treatment","AI review");
      }else{
       Notes.set(latest,"title",title);Notes.set(latest,"category",cat);Notes.set(latest,"kind",kind);Notes.set(latest,"treatment","AI");

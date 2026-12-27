@@ -81,6 +81,12 @@ public class QueueQa {
   check("J25",late.get(3,TimeUnit.SECONDS)==DONE&&Notes.get(intake,manual.id()).optString("original").equals("My exact wording"),"Manual transcript wins over late automatic output");
   Context badLang=new Context();badLang.storage.put("offline_language","invalid");badLang.storage.put("offline_auto","true");badLang.storage.put("mock_key","exists");badLang.storage.put("audio_auto","true");AudioStore.Clip invalid=clip(badLang);Scheduler badScheduler=new Scheduler();TranscriptionQueue.capture(badLang,invalid,badScheduler);
   check("J26",badScheduler.configured==OFF&&badScheduler.jobs.isEmpty()&&run(badLang,invalid,CLOUD)==DONE,"Invalid offline language cannot cause a cloud fallback");
+  OfflineEngine.start=null;OfflineEngine.finish=null;OfflineEngine.text="File under work I need to call the dentist";AudioStore.Clip routed=clip(intake);
+  boolean transcription=run(intake,routed,OFF)==DONE;
+  var pending=Notes.get(intake,routed.id());
+  check("J27",transcription&&pending!=null&&pending.optBoolean("transcript_review")&&"Inbox".equals(pending.optString("category"))&&"Work".equals(pending.optString("suggested_category")),"Explicit spoken routing remains a suggestion until on-device transcript is reviewed");
+  boolean confirmed=TranscriptReview.confirm(intake,routed.id(),OfflineEngine.text);var filed=Notes.get(intake,routed.id());
+  check("J28",confirmed&&"Work".equals(filed.optString("category"))&&"Task".equals(filed.optString("kind"))&&OfflineEngine.text.equals(filed.optString("original"))&&AudioSync.store(intake).get(routed.id())!=null,"User-confirmed route, kind, original and audio preserved");
   tester.shutdownNow();System.err.println("Queue QA: "+pass+" pass / "+fail+" fail");System.exit(fail==0?0:1);
  }
 }

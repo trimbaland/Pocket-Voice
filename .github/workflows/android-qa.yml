@@ -22,8 +22,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p qa/build/organizer qa/build/results
-          javac -d qa/build/organizer app/src/main/java/com/ollie/pocket/Organizer.java qa/test/{OrganizerTest,CorpusTest,ClassificationSafetyTest}.java
+          javac -d qa/build/organizer app/src/main/java/com/ollie/pocket/Organizer.java qa/test/{OrganizerTest,CorpusTest,ClassificationSafetyTest,ExplicitFilingTest}.java
           java -cp qa/build/organizer com.ollie.pocket.OrganizerTest
+          java -cp qa/build/organizer com.ollie.pocket.ExplicitFilingTest | tee qa/build/results/explicit-filing.tsv
           java -cp qa/build/organizer com.ollie.pocket.ClassificationSafetyTest | tee qa/build/results/classification-safety.tsv
           java -cp qa/build/organizer com.ollie.pocket.CorpusTest qa/test/corpus.tsv >qa/build/results/classifier.csv
           java -cp qa/build/organizer com.ollie.pocket.CorpusTest qa/test/holdout.tsv >qa/build/results/holdout.csv
