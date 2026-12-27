@@ -74,7 +74,7 @@ public class DeviceTest {
 
  @Test public void t4_editDeleteUndoAndDeleteForever()throws Exception{
   String id=Notes.newNote(c,"Call the plumer about the sink").getString("id"),other=Notes.newNote(c,"Another thought").getString("id");
-  open(MainActivity.class);see(text("Call the plumer about the sink")).click();see(contains("plumer")).setText("Call the plumber about the sink");back();
+  open(MainActivity.class);see(text("Call the plumer about the sink")).click();see(By.clazz("android.widget.EditText").text(Pattern.compile(".*plumer.*"))).setText("Call the plumber about the sink");back();
   see(text("Call the plumber about the sink"));assertEquals("Call the plumer about the sink",Notes.get(c,id).getString("original"));
   see(contains("plumber")).click();see(By.desc("Delete")).click();see(text("Note deleted"));tap("Undo");see(contains("plumber"));
   // Press and hold two notes, delete both.
