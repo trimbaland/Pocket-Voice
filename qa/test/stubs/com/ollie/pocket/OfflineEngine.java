@@ -9,7 +9,7 @@ final class OfflineEngine {
  static volatile String text="make a note that i want to make a fashion app";
  static volatile double confidence=.61;
  static boolean supported(){return true;}
- static Result transcribe(File model,AudioStore.Clip clip)throws InterruptedException{
-  calls++;CountDownLatch s=start,f=finish;if(s!=null)s.countDown();if(f!=null)f.await();return new Result(text,confidence);
+ static Result transcribe(File model,AudioStore.Clip clip,java.util.function.BooleanSupplier stopped)throws InterruptedException{
+  calls++;CountDownLatch s=start,f=finish;if(s!=null)s.countDown();if(f!=null)f.await();if(stopped.getAsBoolean())throw new InterruptedException("Stopped");return new Result(text,confidence);
  }
 }

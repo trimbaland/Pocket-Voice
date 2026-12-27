@@ -9,16 +9,19 @@ import org.json.*;
 final class OfflineEngine {
  record Result(String text,double confidence){}
  static boolean supported(){return true;}
- static Result transcribe(File model,AudioStore.Clip clip)throws Exception{
+ static Result transcribe(File model,AudioStore.Clip clip,java.util.function.BooleanSupplier stopped)throws Exception{
+  if(stopped.getAsBoolean())throw new InterruptedIOException("Stopped");
   StringBuilder text=new StringBuilder();double[] stats={0,0};
   try(Model loaded=new Model(model.getAbsolutePath());Recognizer recognizer=new Recognizer(loaded,AudioStore.RATE);InputStream in=new FileInputStream(clip.file())){
    recognizer.setWords(true);
    byte[] buffer=new byte[8000];long bytes=0;int n;
    while((n=AudioSignal.readBlock(in,buffer))>0){
+    if(stopped.getAsBoolean())throw new InterruptedIOException("Stopped");
     bytes+=n;if(bytes>clip.bytes()||(n&1)!=0)throw new IOException("Recording changed");
     if(recognizer.acceptWaveForm(buffer,n))append(recognizer.getResult(),text,stats);
    }
    if(bytes!=clip.bytes())throw new IOException("Incomplete recording");
+   if(stopped.getAsBoolean())throw new InterruptedIOException("Stopped");
    append(recognizer.getFinalResult(),text,stats);
   }
   return new Result(text.toString().trim(),stats[1]>0?stats[0]/stats[1]:0);

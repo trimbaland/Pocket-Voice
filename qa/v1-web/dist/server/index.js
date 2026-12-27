@@ -11,7 +11,7 @@ function validate(n){
  if(Object.hasOwn(n,'corrected')&&(typeof n.corrected!=='string'||n.corrected.length>12000||(n.corrected!==''&&!n.corrected.trim())))return null;
  for(const key of ['review','transcript_review','suspect_transcript','done','deleted'])if(Object.hasOwn(n,key)&&typeof n[key]!=='boolean')return null;
  if(n.expectedUpdated!==undefined&&(!Number.isSafeInteger(n.expectedUpdated)||n.expectedUpdated<0||n.updated<=n.expectedUpdated))return null;
- const result={id:n.id,original:n.original,title:n.title,category:n.category,kind:n.kind,created:n.created,updated:n.updated,source:['Phone','Watch','Web'].includes(n.source)?n.source:'Web',done:n.done===true,deleted:n.deleted===true,sync:'Web',treatment:['AI','Offline','Edited'].includes(n.treatment)?n.treatment:'Offline'};
+ const result={id:n.id,original:n.original,title:n.title,category:n.category,kind:n.kind,created:n.created,updated:n.updated,source:['Phone','Watch','Web'].includes(n.source)?n.source:'Web',done:n.done===true,deleted:n.deleted===true,sync:'Web',treatment:['AI','AI review','Offline','Edited'].includes(n.treatment)?n.treatment:'Offline'};
  for(const key of ['corrected','review','transcript_review','suspect_transcript'])if(Object.hasOwn(n,key))result[key]=n[key];
  if(n.transcript_review===true&&(n.category!=='Inbox'||n.kind!=='Note'))return null;
  if(groups.includes(n.suggested_category))result.suggested_category=n.suggested_category;

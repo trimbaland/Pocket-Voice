@@ -25,7 +25,7 @@ public final class AudioReviewActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(MainActivity.BG);scroll.addView(base);setContentView(scroll);
   if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,new IntentFilter(Notes.ACTION),Context.RECEIVER_NOT_EXPORTED);else registerReceiver(receiver,new IntentFilter(Notes.ACTION));registered=true;
  }
- @Override protected void onResume(){super.onResume();refresh();if(!openedRecording){openedRecording=true;String id=getIntent().getStringExtra("recording_id");if(AudioStore.validId(id))try{AudioStore.Clip clip=AudioSync.store(this).get(id);if(clip!=null)details(clip);}catch(Exception ignored){}}}
+ @Override protected void onResume(){super.onResume();if(!watch)AudioSync.retry(this,false);refresh();if(!openedRecording){openedRecording=true;String id=getIntent().getStringExtra("recording_id");if(AudioStore.validId(id))try{AudioStore.Clip clip=AudioSync.store(this).get(id);if(clip!=null)details(clip);}catch(Exception ignored){}}}
  @Override protected void onPause(){stopPlayback();super.onPause();}
  @Override protected void onDestroy(){if(registered)unregisterReceiver(receiver);stopPlayback();super.onDestroy();}
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("exportId",exportId);}
@@ -39,14 +39,16 @@ public final class AudioReviewActivity extends Activity {
    if(!watch&&OfflineTranscription.supported(this)){OfflineModelStore.Language selected=OfflineTranscription.selected(this);boolean ready=OfflineTranscription.ready(this,selected);list.addView(button(ready?"Offline transcription · "+selected.label:"Set up free offline transcription",()->startActivity(new Intent(this,OfflineSettingsActivity.class))));}
    if(clips.isEmpty()){list.addView(label("No saved recordings",14,MainActivity.MUTED));list.addView(button("Back",this::finish));return;}
    list.addView(label(watch?"Recordings stay on watch until you delete them.":"Recordings stay on this phone until you delete them. Tap one to listen, transcribe, or export.",13,MainActivity.MUTED));
+   String scheduleError=Notes.prefs(this).getString("audio_schedule_error","");if(!watch&&!scheduleError.isEmpty())list.addView(label(scheduleError,12,0xfff4cb87));
    String error=Notes.prefs(this).getString("audio_store_error","");if(!error.isEmpty())list.addView(label(error,12,0xfff4cb87));
    for(AudioStore.Clip clip:clips){
-    JSONObject note=Notes.get(this,clip.id());String state=watch?(AudioSync.delivered(this,clip.id())?"Delivered":"Waiting for phone"):note!=null?(note.optBoolean("deleted")?"Transcript deleted":note.optBoolean("transcript_review")?"Review transcript":"Transcribed"):AudioTranscription.busy(clip.id())?"Transcribing…":(AudioTranscription.failure(this,clip.id()).isEmpty()&&OfflineTranscription.failure(this,clip.id()).isEmpty())?"Awaiting transcript":"Needs retry";
+    JSONObject note=Notes.get(this,clip.id());String state=watch?(AudioSync.delivered(this,clip.id())?"Delivered":"Waiting for phone"):note!=null?(note.optBoolean("deleted")?"Transcript deleted":note.optBoolean("transcript_review")?"Review transcript":"Transcribed"):AudioTranscription.busy(clip.id())?"Transcribing…":(AudioTranscription.failure(this,clip.id()).isEmpty()&&OfflineTranscription.failure(this,clip.id()).isEmpty())?(TranscriptionQueue.mode(this)!=TranscriptionQueue.Mode.NONE?"Waiting for automatic transcription":"Awaiting transcript"):"Needs retry";
     String date=new SimpleDateFormat("d MMM · HH:mm",Locale.UK).format(new Date(clip.created()));
     String title=note==null?"Voice recording":note.optString("title","Voice recording");
     if(!watch&&note==null&&!AudioTranscription.busy(clip.id())){String err=OfflineTranscription.readableFailure(this,clip.id());if(err.isEmpty())err=AudioTranscription.failure(this,clip.id());if(!err.isEmpty())state=err;}
     Button b=button(title+"\n"+date+" · "+clip.seconds()+"s\n"+state,()->details(clip));b.setAllCaps(false);list.addView(b);
    }
+   if(!watch&&TranscriptionQueue.mode(this)!=TranscriptionQueue.Mode.NONE)list.addView(button("Check queued recordings",()->{AudioSync.retry(this,false);refresh();}));
    if(watch){list.addView(button("Retry to phone",()->{AudioSync.retry(this,false);Toast.makeText(this,"Retry queued",Toast.LENGTH_SHORT).show();}));list.addView(button("Restore to phone",()->new AlertDialog.Builder(this).setMessage("Resend all recordings to the paired phone? Existing matching recordings will not be duplicated.").setPositiveButton("Resend",(d,w)->AudioSync.retry(this,true)).setNegativeButton("Cancel",null).show()));}
    list.addView(button("Back",this::finish));
   }catch(Exception e){list.addView(label("Could not read recordings. Original files have not been deleted.",14,0xfff4cb87));list.addView(button("Back",this::finish));}
@@ -83,7 +85,7 @@ public final class AudioReviewActivity extends Activity {
  private void manual(AudioStore.Clip clip){
   EditText field=new EditText(this);field.setMinLines(3);field.setHint("Enter the words from this recording");
   AlertDialog d=new AlertDialog.Builder(this).setTitle("Add transcript").setView(field).setPositiveButton("Save",null).setNegativeButton("Cancel",null).create();
-  d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String raw=field.getText().toString().trim();if(raw.isEmpty()||raw.length()>Notes.MAX_TRANSCRIPT){field.setError("Enter 1–12,000 characters");return;}try{if(!AudioTranscription.saveText(this,clip,raw))Toast.makeText(this,"A transcript already exists",Toast.LENGTH_LONG).show();d.dismiss();refresh();}catch(Exception e){field.setError("Could not save; audio is still here");}}));d.show();
+  d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String raw=field.getText().toString().trim();if(raw.isEmpty()||raw.length()>Notes.MAX_TRANSCRIPT){field.setError("Enter 1–12,000 characters");return;}try{if(!AudioTranscription.saveText(this,clip,raw))Toast.makeText(this,"Recording unavailable or a transcript already exists",Toast.LENGTH_LONG).show();d.dismiss();refresh();}catch(Exception e){field.setError("Could not save; audio is still here");}}));d.show();
  }
  private void play(AudioStore.Clip clip){
   try{

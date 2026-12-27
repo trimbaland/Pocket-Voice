@@ -1,7 +1,7 @@
 # Pocket Voice
 A lightweight voice inbox for Android phones and Wear OS watches. Capture a thought, get a transcript, and organise it into Ideas, Work, Personal, Tasks or Inbox.
 
-**Development candidate alpha 1.5-alpha.1 — not a production release.** Public source does not mean public notes.
+**Development candidate alpha 1.6-alpha.2 — not a production release.** Public source does not mean public notes.
 
 ## What works in the alpha
 - Phone: capture from the app, a thin 2×1 home-screen widget (34 dp visual capsule), or Quick Settings tile.
@@ -34,3 +34,12 @@ The phone build uses Vosk Android and JNA; the watch flavor excludes both. Langu
 
 ### Research and data-integrity candidate (1.5)
 Native JSON import refuses original-evidence changes, legacy correction removal, invalid chronology, and tombstone resurrection. Web QA fixture now pages through all notes, preserves offline correction/review metadata, rejects concurrent browser overwrites, retains failed capture drafts, and surfaces partial import/conflict counts. Still not an authenticated public service or a live sync implementation. A desktop experimental benchmark compares existing Vosk with Whisper tiny/base on matched generated voices in English and Spanish; candidate model weights are not added to Android or the repository. No quality claim from synthetic speech alone.
+
+
+### Durable processing candidate (1.6)
+The phone schedules automatic eligible recordings with Android WorkManager, using recording UUID and engine as the job identity. The watch remains a lightweight recorder/transfer client, with no WorkManager or recognition runtime. An infrequent reconciliation job and app-open recovery find saved audio that did not get enqueued. Work is battery-aware; cloud work waits for network. No exact timing guarantee, no automatic cloud fallback, and no server upload by default. An unknown local inference crash or possibly billed interrupted cloud upload requires explicit retry. The original recording is retained.
+
+Local classification now distinguishes capture wrappers, creative aspirations, obligations, past actions and ambiguous contexts more carefully. This is still a small English/Spanish heuristic, not a local LLM. Optional cloud tidy-up withholds a suggestion that would turn locally non-task evidence into a task and flags the note for review. Cloud cleanup itself is still not an OS-scheduled durable job and its semantic quality is not validated. More information and release blockers are in QA-REPORT.md.
+
+
+**Explicit voice filing:** say “File under Work, call the client”, “Save in Ideas, I want to make a fashion app”, or “Save in Personal, pick up the shopping”. Category choice is respected separately from note kind; a completed action is still a note, not a task. Spanish equivalents include “Guarda en ideas, quiero crear una aplicación”. This is a prefix-based local command, not general intent recognition; it only works on accurate text. On-device hypotheses still go to Inbox until reviewed, with the requested category shown as a suggestion. The optional AI tidy-up cannot override an explicit category. The web fixture's manual capture classifier is unchanged.
