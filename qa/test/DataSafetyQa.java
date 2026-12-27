@@ -83,6 +83,13 @@ public class DataSafetyQa {
   Notes.update(from,text.getString("id"),x->TranscriptReview.correct(x,"Reunión con el equipo mañana"));JSONObject fixed=Notes.get(from,text.getString("id"));
   check("D23",TranscriptReview.effective(fixed).endsWith("mañana")&&fixed.getString("original").equals("Reunión con el equipo"),"Editing text keeps the original");
   Notes.update(from,text.getString("id"),x->TranscriptReview.correct(x,"Reunión con el equipo"));check("D24",Notes.get(from,text.getString("id")).getString("corrected").isEmpty(),"Editing back to the original clears the correction");
+  // Whisper model install and selection
+  Context wp=new Context();OfflineModelStore ms=OfflineTranscription.models(wp);var wl=OfflineModelStore.Language.EN_WHISPER;boolean refused=false;
+  try{ms.install(wl,new ByteArrayInputStream(new byte[1000]),1000,null);}catch(IOException e){refused=true;}
+  check("D28",refused&&!ms.ready(wl)&&!ms.dir(wl).exists(),"A model file with the wrong contents is never installed");
+  File wd=ms.dir(wl);wd.mkdirs();java.nio.file.Files.write(new File(wd,"model.bin").toPath(),new byte[]{1});java.nio.file.Files.write(new File(wd,".pocket-ready").toPath(),wl.sha.getBytes());
+  boolean on=OfflineTranscription.ready(wp,wl);OfflineEngine.whisper=false;boolean off=OfflineTranscription.ready(wp,wl);OfflineEngine.whisper=true;
+  check("D29",on&&!off&&wl.url().startsWith("https://"),"Whisper is unavailable on processors that cannot run it");
   // Meter
   byte[] loud=new byte[3200],dc=new byte[3200];for(int i=0;i<1600;i++){short s=(short)(4000*Math.sin(i*.09));loud[2*i]=(byte)s;loud[2*i+1]=(byte)(s>>8);dc[2*i+1]=20;}
   check("D25",AudioSignal.level(new byte[3200],3200)==0&&AudioSignal.level(dc,3200)==0&&AudioSignal.level(loud,3200)>70,"Level meter separates speech from silence and a stuck microphone");

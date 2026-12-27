@@ -106,17 +106,25 @@ public class DeviceTest {
   assertNotNull(device.wait(Until.findObject(text("2-minute limit reached")),40000));see(text("Continue recording"));shot("9-limit");assertEquals(1,clips());
  }
 
- /** Real Vosk library, real model and the real WorkManager job. CI supplies the assets; skipped without them. */
- @Test public void t8_offlineSpeechEndToEnd()throws Exception{
-  Context test=in.getContext();byte[] pcm;
-  try(InputStream s=test.getAssets().open("speech.pcm")){pcm=s.readAllBytes();}catch(IOException e){assumeTrue("No speech assets",false);return;}
-  OfflineModelStore.Language en=OfflineModelStore.Language.EN;
-  try(InputStream s=test.getAssets().open("model.zip")){OfflineTranscription.models(c).install(en,s,-1,null);}
-  OfflineTranscription.choose(c,en,true);
-  AudioStore.Draft d=AudioSync.store(c).begin();d.append(pcm,pcm.length&~1);AudioStore.Clip clip=d.finish();open(MainActivity.class);AudioSync.process(c,clip);
-  assertTrue("Transcribed by the scheduled job. "+TranscriptionQueue.status(c,clip.id()),until(90000,()->Notes.get(c,clip.id())!=null));
-  JSONObject n=Notes.get(c,clip.id());report("On-device speech heard: "+n.getString("original"));
-  assertTrue("Machine text waits for review",n.getBoolean("transcript_review"));assertEquals("Inbox",n.getString("category"));see(contains("Review transcript"));shot("10-transcribed");
+ /** Real engines, real models and the real WorkManager job. CI supplies the assets; skipped without them. */
+ @Test public void t8_offlineSpeechVosk()throws Exception{speech(OfflineModelStore.Language.EN,"model.zip","speech.pcm","10-vosk");}
+ @Test public void t8_offlineSpeechWhisper()throws Exception{
+  assumeTrue(com.ollie.pocket.whisper.WhisperEngine.supported());
+  String heard=speech(OfflineModelStore.Language.EN_WHISPER,"whisper.bin","human.pcm","11-whisper").toLowerCase(Locale.ROOT);
+  // The same generated sentence Vosk gets in the test above.
+  byte[] pcm=asset("speech.pcm");AudioStore.Draft d=AudioSync.store(c).begin();d.append(pcm,pcm.length&~1);
+  report("Whisper on the sentence given to Vosk: "+OfflineEngine.transcribe(OfflineTranscription.models(c).dir(OfflineModelStore.Language.EN_WHISPER),d.finish(),()->false));
+  assertTrue(heard,heard.contains("ask not what your country can do for you"));
+ }
+ private byte[] asset(String name)throws IOException{try(InputStream s=in.getContext().getAssets().open(name)){return s.readAllBytes();}}
+ private String speech(OfflineModelStore.Language lang,String model,String audio,String shot)throws Exception{
+  byte[] pcm;try{pcm=asset(audio);}catch(IOException e){assumeTrue("No speech assets",false);return "";}
+  try(InputStream s=in.getContext().getAssets().open(model)){OfflineTranscription.models(c).install(lang,s,-1,null);}
+  OfflineTranscription.choose(c,lang,true);
+  AudioStore.Draft d=AudioSync.store(c).begin();d.append(pcm,pcm.length&~1);AudioStore.Clip clip=d.finish();open(MainActivity.class);long start=System.currentTimeMillis();AudioSync.process(c,clip);
+  assertTrue("Transcribed by the scheduled job. "+TranscriptionQueue.status(c,clip.id()),until(180000,()->Notes.get(c,clip.id())!=null));
+  JSONObject n=Notes.get(c,clip.id());report(lang.label+" took "+(System.currentTimeMillis()-start)+" ms for "+clip.seconds()+" s and heard: "+n.getString("original"));
+  assertTrue("Machine text waits for review",n.getBoolean("transcript_review"));assertEquals("Inbox",n.getString("category"));see(contains("Review transcript"));shot(shot);return n.getString("original");
  }
 
  @Test public void t9_everyControlIsBigEnoughToTap()throws Exception{

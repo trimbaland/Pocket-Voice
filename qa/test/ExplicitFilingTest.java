@@ -22,6 +22,10 @@ public class ExplicitFilingTest {
   expect("Guarda en bandeja de entrada una mañana bonita","Inbox","Note","Una mañana bonita",false);
   expect("Save under Ideas: I don't need to create an app","Ideas","Note","I don't need to create an app",false);
   expect("Save a note in Ideas: a fashion app","Ideas","Note","A fashion app",false);
+  // Whisper punctuates. A full stop after the category must not hide the command.
+  expect("File under Work. Call the client on Monday.","Work","Task","Call the client on Monday",false);
+  expect("Save in ideas. I want to make a fashion app.","Ideas","Idea","Make a fashion app",false);
+  expect("Guarda en ideas. Quiero crear una aplicación.","Ideas","Idea","Quiero crear una aplicación",false);
   ai("File under Work I want to make a fashion app","Ideas","Idea",false);
   ai("File under Work I want to make a fashion app","Work","Idea",true);
   ai("Save in Personal I already booked a doctor appointment","Personal","Task",false);

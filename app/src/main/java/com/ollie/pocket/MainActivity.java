@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
   String warning=Notes.prefs(this).getString("storage_warning","");if(!warning.isEmpty()){list.addView(t(warning,13,AMBER,true));gap(list,8);}
   if(audio&&!untranscribed.isEmpty()){
    if(OfflineTranscription.supported(this)&&TranscriptionQueue.mode(this)==TranscriptionQueue.Mode.NONE){
-    LinearLayout tip=col();tip.setPadding(dp(15),dp(13),dp(15),dp(13));tip.setBackground(bg(0xff203b38,18));tip.addView(t("Turn recordings into text",16,MINT,true));tip.addView(t("Free, and on this phone only. One download of about 40 MB.",13,TEXT,false));tip.setFocusable(true);tip.setOnClickListener(v->startActivity(new Intent(this,OfflineSettingsActivity.class)));list.addView(tip);gap(list,9);
+    LinearLayout tip=col();tip.setPadding(dp(15),dp(13),dp(15),dp(13));tip.setBackground(bg(0xff203b38,18));tip.addView(t("Turn recordings into text",16,MINT,true));tip.addView(t("Free, and on this phone only. One download of 40–60 MB.",13,TEXT,false));tip.setFocusable(true);tip.setOnClickListener(v->startActivity(new Intent(this,OfflineSettingsActivity.class)));list.addView(tip);gap(list,9);
    }
    int shownAudio=0;for(AudioStore.Clip c:untranscribed){if(shownAudio++==5){list.addView(button((untranscribed.size()-5)+" more recordings",MINT,PANEL,this::recordings));gap(list,9);break;}list.addView(recordingCard(c));gap(list,9);}
   }

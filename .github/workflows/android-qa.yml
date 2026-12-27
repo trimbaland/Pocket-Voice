@@ -106,6 +106,10 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends espeak-ng sox
           espeak-ng -v en-us -s 140 -w /tmp/speech.wav 'Remind me to call the client on Monday'
           sox /tmp/speech.wav -t raw -r 16000 -c 1 -b 16 -e signed-integer -L "$A/speech.pcm"
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 240 --max-filesize 78643200 https://huggingface.co/ggerganov/whisper.cpp/resolve/f281eb45af861ab5e5297d23694b7d46e090c02c/ggml-base.en-q5_1.bin -o "$A/whisper.bin"
+          echo "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f  $A/whisper.bin" | sha256sum -c
+          curl --fail --silent --show-error --location --retry 3 https://raw.githubusercontent.com/ggml-org/whisper.cpp/96ec4d9823e9d0211944172da35f9f29134af990/samples/jfk.wav -o /tmp/jfk.wav
+          sox /tmp/jfk.wav -t raw -r 16000 -c 1 -b 16 -e signed-integer -L "$A/human.pcm"
       - name: Build emulator APK and tests
         shell: bash
         run: |
@@ -121,6 +125,35 @@ jobs:
         with:
           name: pocket-emulator-qa
           path: qa/build/device/
+  # Real people reading aloud, through the exact native code and models the phone uses.
+  human-speech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build the phone's speech bridge for desktop
+        run: |
+          cmake -S whisper/src/main/cpp -B qa/build/whisper -DCMAKE_BUILD_TYPE=Release
+          cmake --build qa/build/whisper --target pocket_whisper -j"$(nproc)"
+          javac -d qa/build/whisper-java whisper/src/main/java/com/ollie/pocket/whisper/WhisperEngine.java qa/speech/WhisperBench.java
+      - name: Compare Vosk and Whisper on human recordings
+        shell: bash
+        run: |
+          python -m pip install -q vosk==0.3.45 pyarrow==17.0.0 soundfile==0.12.1 numpy==1.26.4
+          mkdir -p qa/build/results
+          python qa/speech/human_compare.py | tee qa/build/results/human-speech.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pocket-human-speech
+          path: qa/build/results/
   web-regression:
     runs-on: ubuntu-latest
     steps:
