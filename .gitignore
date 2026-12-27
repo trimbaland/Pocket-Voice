@@ -18,3 +18,4 @@ qa/json.jar
 *notes.json
 *backup*.json
 .env.*
+qa/browser/node_modules/

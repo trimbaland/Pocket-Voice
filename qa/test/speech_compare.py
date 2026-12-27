@@ -25,7 +25,7 @@ voices = {
         ("en-us", "i already paid the electricity bill"),
         ("en-gb", "what if we built a shared shopping list for families"),
         ("en-us", "do not cancel my appointment until i speak to the manager"),
-        ("en-sc", "remember that the meeting has already been cancelled"),
+        ("en-gb-scotland", "remember that the meeting has already been cancelled"),
         ("en-gb", "a website for repairing old bicycles"),
     ],
     "es": [

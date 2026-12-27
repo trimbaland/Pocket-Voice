@@ -157,7 +157,8 @@ jobs:
           python-version: '3.11'
       - name: Install research-only desktop engines
         run: |
-          python -m pip install vosk==0.3.45 faster-whisper==1.1.1 ctranslate2==4.5.0
+          python -m pip install vosk==0.3.45 faster-whisper==1.1.1 ctranslate2==4.6.3
+          python -c "import ctranslate2; print(ctranslate2.__version__)"
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends espeak-ng
       - name: Compare Vosk and Whisper tiny/base on matched synthetic clips
@@ -175,4 +176,27 @@ jobs:
         if: always()
         with:
           name: pocket-speech-comparison-${{ matrix.lang }}
+          path: qa/build/results/
+
+  browser-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Playwright Chromium
+        run: |
+          npm install --prefix qa/browser --no-save --ignore-scripts --no-audit playwright@1.58.2
+          qa/browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Real browser journeys and responsive screenshots
+        shell: bash
+        run: |
+          mkdir -p qa/build/results
+          node qa/browser/BrowserQa.mjs | tee qa/build/results/browser.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pocket-browser-qa
           path: qa/build/results/
