@@ -25,7 +25,7 @@ public final class NoteActivity extends Screen {
   super.onCreate(b);String asked=getIntent().getStringExtra("id");boolean fresh=asked==null||!Notes.validId(asked);
   id=b!=null?b.getString("id"):fresh?UUID.randomUUID().toString():asked;
   LinearLayout root=col();root.setBackgroundColor(BG);LinearLayout top=row();top.setPadding(dp(4),dp(4),dp(4),dp(4));
-  top.addView(icon(R.drawable.ic_back,"Back",TEXT,this::onBackPressed));top.addView(new View(this),fill());
+  top.addView(icon(R.drawable.ic_back,"Back",TEXT,this::onBackPressed));top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
   top.addView(icon(R.drawable.ic_archive,"Archive",TEXT,this::archive));top.addView(icon(R.drawable.ic_delete,"Delete",TEXT,this::delete));ImageView more=icon(R.drawable.ic_more,"More",TEXT,()->{});more.setOnClickListener(this::more);top.addView(more);root.addView(top);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);LinearLayout page=col();page.setPadding(dp(20),dp(4),dp(20),dp(20));
   audio=col();page.addView(audio);
