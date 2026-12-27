@@ -79,6 +79,16 @@ public class OfflineQa {
   AudioStore.Clip empty=clip(phone,16000,1000,false);OfflineTranscription.maybe(phone,empty,lang,true);
   check("T07",until(()->!OfflineTranscription.failure(phone,empty.id()).isEmpty())&&Notes.get(phone,empty.id())==null&&AudioSync.store(phone).get(empty.id())!=null,"Empty recognition retains audio without creating note");
   AudioStore.Clip crash=clip(phone,16000,1000,false);phone.storage.put("offline_attempt_"+crash.id(),"true");int before=OfflineEngine.calls;OfflineTranscription.route(phone,crash);check("T10",!AudioTranscription.busy(crash.id())&&OfflineEngine.calls==before&&OfflineTranscription.failure(phone,crash.id()).contains("interrupted"),"Interrupted inference is held instead of entering a native crash retry loop");
+  Context guard=new Context();AudioStore.Clip suspicious=clip(guard,16000*3,1000,false);
+  String looping=("send the report ".repeat(20)).trim();
+  check("T11",TranscriptReview.suspicious(looping,suspicious.bytes()),"Detects implausibly long and repetitive machine text");
+  AudioTranscription.saveText(guard,suspicious,looping,"Cloud",false);
+  var held=Notes.get(guard,suspicious.id());
+  check("T12",held.optBoolean("suspect_transcript")&&held.optBoolean("transcript_review")&&held.optString("category").equals("Inbox")&&held.optString("original").equals(looping)&&AudioSync.store(guard).get(suspicious.id())!=null,"Suspicious cloud transcript held with raw text and audio, not auto-filed");
+  AudioStore.Clip repeated=clip(guard,16000*30,1000,false);
+  check("T13",TranscriptReview.suspicious("el que se ha hecho ".repeat(5),repeated.bytes()),"Repetition tripwire works even without excess words per second");
+  check("T14",!TranscriptReview.suspicious("I want to make a fashion app",suspicious.bytes()),"Ordinary short example not flagged");
+  check("T15",TranscriptReview.confirm(guard,suspicious.id(),"Send the report")&&!Notes.get(guard,suspicious.id()).optBoolean("suspect_transcript")&&Notes.get(guard,suspicious.id()).optString("original").equals(looping),"User confirmation clears warning but retains raw hypothesis");
   Context watch=new Context(true);check("T08",!OfflineTranscription.supported(watch),"Watch never runs local speech engine");
   System.err.println("Offline QA: "+pass+" pass / "+fail+" fail");System.exit(fail==0?0:1);
  }

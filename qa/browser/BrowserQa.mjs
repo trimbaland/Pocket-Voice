@@ -33,7 +33,7 @@ try{
  check('B01',await page.locator('#speak').isVisible(),'Mobile capture visible');
  for(const w of [320,393,1280]){
   await page.setViewportSize({width:w,height:852});
-  check('B02-'+w,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Page fits viewport incl. narrow phone');
+  check('B02-'+w,await page.evaluate(w=>innerWidth<=w+1&&document.documentElement.clientWidth<=w+1&&document.documentElement.scrollWidth<=w+1,w),'Page fits actual declared viewport (no automatic zoom-out)');
   check('B03-'+w,(await page.locator('#type').boundingBox()).height>=44,'Primary capture tap target at least 44 CSS px');
   await page.screenshot({path:new URL('empty-'+w+'.png',dir).pathname,fullPage:true});
  }
@@ -64,7 +64,8 @@ try{
  await page.locator('#editor button[type=submit]').click();
  await page.locator('#overlay').waitFor({state:'hidden'});
  await page.setViewportSize({width:320,height:650});
- check('B11',await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Long unbroken transcript does not widen page');
+ check('B11',await page.evaluate(()=>innerWidth<=321&&document.documentElement.scrollWidth<=321),'Long unbroken transcript does not widen page');
+ check('B15',(await page.locator('.note').first().boundingBox()).height<330,'Pathological long note remains a compact card');
  await page.screenshot({path:new URL('narrow-populated.png',dir).pathname,fullPage:true});
  await page.setViewportSize({width:1280,height:900});
  await page.screenshot({path:new URL('desktop-populated.png',dir).pathname,fullPage:true});

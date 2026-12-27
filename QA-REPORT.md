@@ -104,3 +104,19 @@ Native typed and system-dictation failure path also retains the text in an expli
 Hosted initial 1.5 run 52083789186: Android compile/debug APK builds, 41/41 web checks and both Vosk smoke jobs succeeded. The exploratory comparison failed before model inference because CTranslate2 4.5.0 required an executable stack rejected by the runner's shared-library loader (upstream OpenNMT/CTranslate2 #1849). This is not a recognition-quality result. Follow-up pins a newer CTranslate2 release and checks import before downloading. The follow-up also introduces a real-browser loopback fixture QA job with Chromium screenshots at 320, 393 and 1280 CSS px, primary target size, long text overflow, focus trap/restore, error visibility, retry and voice fallback. It runs production client code with synthetic data only. Tap target and modal fixes are included; not an actual S24/Watch UI test.
 
 Browser QA first attempt 52084276264 did not start: Playwright 1.58.2's installer does not support the hosted Ubuntu 26.04 runner. Follow-up pins 1.62.1; no browser security override. This failure is infrastructure, not a passed or failed user journey.
+
+### Measured speech comparison (run 52084276264, both comparison jobs succeeded)
+Matched generated speech word error rates % (lower is better; samples per scenario are 4, 4, 8, 4):
+| Language / model | Original 4 | Additional 4 | 12 dB white noise | Fast |
+|---|---:|---:|---:|---:|
+| English Vosk | 42.4 | 28.6 | 64.7 | 54.3 |
+| English Whisper Tiny | 15.2 | 37.1 | 32.4 | 17.1 |
+| English Whisper Base | 3.0 | 37.1 | 25.0 | 20.0 |
+| Spanish Vosk | 31.8 | 40.0 | 69.2 | 40.0 |
+| Spanish Whisper Tiny | 31.8 | 86.7 | 55.8 | 70.0 |
+| Spanish Whisper Base | 18.2 | 783.3 | 48.1 | 63.3 |
+
+Whisper Tiny and Base recognised the English fashion-app phrase exactly (ignoring capitalization/punctuation); Vosk had five errors in eleven words. But Spanish Base repeated a phrase for more than 200 inserted words on one short synthetic clip, causing WER above 100%. All returned empty for two synthetic non-speech samples per language. The desktop CTranslate2 model files were ~75.5 MB Tiny / 145.2 MB Base (not APK/device sizes). No engine is selected on these data: synthetic eSpeak and controlled white noise are not representative of actual dictation. The native application now holds suspicious machine outputs in Inbox based on a deliberately conservative repetition/words-per-second heuristic, retains original machine text and audio, and skips automatic tidy-up pending confirmation. It can miss semantic hallucinations and flag legitimate fast/repetitive speech. Five deterministic guard cases pass; this is triage, not a calibrated confidence or hallucination detector.
+
+### Real-browser QA and visual critique
+Run 52084422109: Chromium job passed 18 checks, screenshots at three sizes were downloaded and visually inspected. The 320/393 mobile shots were actually scaled out to 426 pixels because the original grid's min-content sizing forced overflow; the scrollWidth-vs-innerWidth check was insufficient. A pathological long note also created a full-page card. The subsequent change constrains the mobile grid's min width, checks measured viewport against the specified width, clamps card previews and limits generated titles while retaining full original text in the editor. It removes the misleading decorative “Private” badge from the non-deployed fixture and strengthens capture contrast. Repeat real-browser tests/screenshots required after this fix.
