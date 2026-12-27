@@ -17,7 +17,7 @@ final class AudioSync {
  static void changed(Context c){c.sendBroadcast(new Intent(Notes.ACTION).setPackage(c.getPackageName()));}
  static boolean delivered(Context c,String id){return "yes".equals(Notes.prefs(c).getString("audio_ack_"+id,""));}
  static void process(Context c,AudioStore.Clip clip){
-  if(Notes.isWatch(c))send(c,clip);else AudioTranscription.maybe(c,clip,false);
+  if(Notes.isWatch(c))send(c,clip);else OfflineTranscription.route(c,clip);
   changed(c);
  }
  static void retry(Context c,boolean restore){
@@ -28,7 +28,7 @@ final class AudioSync {
     int queued=0;
     for(AudioStore.Clip clip:clips){
      if(Notes.isWatch(ctx)){if(!delivered(ctx,clip.id())&&queued++<4)sendNow(ctx,clip);}
-     else AudioTranscription.maybe(ctx,clip,false);
+     else OfflineTranscription.route(ctx,clip);
     }
    }catch(Exception e){Notes.prefs(ctx).edit().putString("audio_store_error","Could not access a recording. Check storage and retry.").apply();changed(ctx);}
   });
@@ -66,7 +66,7 @@ final class AudioSync {
        clip=store(ctx).get(id);
        PutDataMapRequest ack=PutDataMapRequest.create("/pocket/audioAck/"+id);DataMap a=ack.getDataMap();a.putString("id",id);a.putString("attempt",attempt);a.putString("sha",sha);
        Wearable.getDataClient(ctx).putDataItem(ack.asPutDataRequest().setUrgent());
-       AudioTranscription.maybe(ctx,clip,false);changed(ctx);
+       OfflineTranscription.route(ctx,clip);changed(ctx);
       }catch(Exception e){Notes.prefs(ctx).edit().putString("audio_store_error","Audio transfer incomplete; watch keeps the original.").apply();changed(ctx);}
       finally{try{response.release();}finally{RECEIVING.remove(token);}}
      });
@@ -84,7 +84,7 @@ final class AudioSync {
  /** Only releases the local copy. Already delivered audio stays on the paired phone. */
  static void delete(Context c,String id)throws IOException{
   store(c).delete(id);
-  Notes.prefs(c).edit().remove("audio_ack_"+id).remove("audio_attempt_"+id).remove("audio_failure_"+id).remove("audio_source_"+id).apply();
+  Notes.prefs(c).edit().remove("audio_ack_"+id).remove("audio_attempt_"+id).remove("audio_failure_"+id).remove("offline_failure_"+id).remove("offline_attempt_"+id).remove("audio_source_"+id).apply();
   if(Notes.isWatch(c))Wearable.getDataClient(c).deleteDataItems(Uri.parse("wear://*/pocket/audio/"+id),DataClient.FILTER_LITERAL);
   changed(c);
  }

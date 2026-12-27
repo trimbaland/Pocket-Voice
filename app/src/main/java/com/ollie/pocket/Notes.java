@@ -69,7 +69,7 @@ final class Notes {
   long maxFuture=System.currentTimeMillis()+86400000L;
   for(int i=0;i<a.length();i++){
    JSONObject n=a.optJSONObject(i);
-   if(n==null||!validId(n.optString("id"))||n.optString("original").trim().isEmpty()||n.optString("original").length()>MAX_TRANSCRIPT||n.optString("title").trim().isEmpty()||!Arrays.asList(Organizer.GROUPS).contains(n.optString("category"))||!Arrays.asList("Note","Idea","Task").contains(n.optString("kind"))||n.optLong("created",-1)<0||n.optLong("updated",-1)<0||n.optLong("updated")>maxFuture){invalid++;continue;}
+   if(n==null||!validId(n.optString("id"))||n.optString("original").trim().isEmpty()||n.optString("original").length()>MAX_TRANSCRIPT||n.optString("corrected").length()>MAX_TRANSCRIPT||n.optString("title").trim().isEmpty()||!Arrays.asList(Organizer.GROUPS).contains(n.optString("category"))||!Arrays.asList("Note","Idea","Task").contains(n.optString("kind"))||n.optLong("created",-1)<0||n.optLong("updated",-1)<0||n.optLong("updated")>maxFuture){invalid++;continue;}
    JSONObject prev=entries.get(n.optString("id"));
    if(prev==null||n.optLong("updated")>prev.optLong("updated")){entries.put(n.optString("id"),n);count++;}
    else if(n.optLong("updated")==prev.optLong("updated")&&!sameContent(n,prev)){conflicts++;}
@@ -77,6 +77,6 @@ final class Notes {
   if(count>0){JSONArray merged=new JSONArray();for(JSONObject n:entries.values())merged.put(n);write(c,merged);}
   return new MergeResult(count,invalid,conflicts);
  }
- static boolean sameContent(JSONObject a,JSONObject b){return a.optString("title").equals(b.optString("title"))&&a.optString("original").equals(b.optString("original"))&&a.optString("category").equals(b.optString("category"))&&a.optString("kind").equals(b.optString("kind"))&&a.optBoolean("done")==b.optBoolean("done")&&a.optBoolean("deleted")==b.optBoolean("deleted");}
+ static boolean sameContent(JSONObject a,JSONObject b){return a.optString("title").equals(b.optString("title"))&&a.optString("original").equals(b.optString("original"))&&a.optString("corrected").equals(b.optString("corrected"))&&a.optBoolean("transcript_review")==b.optBoolean("transcript_review")&&a.optBoolean("review")==b.optBoolean("review")&&a.optString("category").equals(b.optString("category"))&&a.optString("kind").equals(b.optString("kind"))&&a.optBoolean("done")==b.optBoolean("done")&&a.optBoolean("deleted")==b.optBoolean("deleted");}
  static int merge(Context c,JSONArray a){return mergeDetailed(c,a).imported();}
 }

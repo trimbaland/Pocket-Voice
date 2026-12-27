@@ -38,9 +38,10 @@ jobs:
         run: |
           curl --fail --silent --show-error --location https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o qa/json.jar
           mkdir -p qa/build/native
-          javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener,AudioStore,AudioSync,AudioTranscription}.java qa/test/{NativeLogicTestV11,AudioSyncTest}.java
+          javac -cp qa/json.jar -d qa/build/native $(find qa/test/stubs -name '*.java') app/src/main/java/com/ollie/pocket/{Organizer,Notes,NoteListener,AudioStore,AudioSync,AudioTranscription,OfflineModelStore,OfflineTranscription,AudioSignal,TranscriptReview}.java qa/test/{NativeLogicTestV11,AudioSyncTest,OfflineQa}.java
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.NativeLogicTestV11 | tee qa/build/results/native.tsv
           java -cp qa/build/native:qa/json.jar com.ollie.pocket.AudioSyncTest | tee qa/build/results/audio-sync.tsv
+          java -cp qa/build/native:qa/json.jar com.ollie.pocket.OfflineQa | tee qa/build/results/offline-qa.tsv
       - name: Locate hosted Android SDK 35
         shell: bash
         run: |
@@ -57,14 +58,17 @@ jobs:
           test -f "$SDK/platforms/android-35/android.jar"
           test -x "$SDK/build-tools/35.0.0/aapt2"
       - name: Build APK using Android Gradle plugin
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon :app:assemblePhoneDebug :app:assembleWatchDebug
+      - name: Record variant APK sizes
+        run: ls -lh app/build/outputs/apk/phone/debug/app-phone-debug.apk app/build/outputs/apk/watch/debug/app-watch-debug.apk
       - name: Upload QA results and CI debug APK
         uses: actions/upload-artifact@v4
         with:
           name: pocket-ci
           path: |
             qa/build/results/
-            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/phone/debug/app-phone-debug.apk
+            app/build/outputs/apk/watch/debug/app-watch-debug.apk
           if-no-files-found: error
   web-baseline:
     runs-on: ubuntu-latest
@@ -95,3 +99,43 @@ jobs:
         with:
           name: pocket-web-baseline
           path: qa/build/results/web.tsv
+
+  speech-model-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lang: en
+            model: vosk-model-small-en-us-0.15
+          - lang: es
+            model: vosk-model-small-es-0.42
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install desktop Vosk and synthetic voice generator
+        run: |
+          python -m pip install vosk==0.3.45
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends espeak-ng
+      - name: Download official model and evaluate synthetic speech
+        shell: bash
+        env:
+          MODEL: ${{ matrix.model }}
+          LANG_ID: ${{ matrix.lang }}
+        run: |
+          mkdir -p qa/build/model qa/build/results
+          curl --fail --show-error --retry 2 --max-time 180 --max-filesize 78643200 "https://alphacephei.com/vosk/models/$MODEL.zip" -o qa/build/model/model.zip
+          sha256sum qa/build/model/model.zip | tee qa/build/results/model-$LANG_ID.sha256
+          mkdir -p qa/build/model-java qa/build/installed
+          javac -d qa/build/model-java app/src/main/java/com/ollie/pocket/{AudioStore,AudioSignal,OfflineModelStore}.java qa/test/ModelArchiveSmoke.java
+          java -cp qa/build/model-java com.ollie.pocket.ModelArchiveSmoke "$LANG_ID" qa/build/model/model.zip qa/build/installed
+          python qa/test/model_smoke.py "$LANG_ID" "qa/build/installed/$MODEL" | tee qa/build/results/speech-$LANG_ID.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pocket-speech-${{ matrix.lang }}
+          path: qa/build/results/

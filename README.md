@@ -1,7 +1,7 @@
 # Pocket Voice
 A lightweight voice inbox for Android phones and Wear OS watches. Capture a thought, get a transcript, and organise it into Ideas, Work, Personal, Tasks or Inbox.
 
-**Development candidate alpha 1.3-alpha.1 — not a production release.** Public source does not mean public notes.
+**Development candidate alpha 1.4-alpha.1 — not a production release.** Public source does not mean public notes.
 
 ## What works in the alpha
 - Phone: capture from the app, a thin 2×1 home-screen widget (34 dp visual capsule), or Quick Settings tile.
@@ -9,15 +9,16 @@ A lightweight voice inbox for Android phones and Wear OS watches. Capture a thou
 - Durable local audio: tap the mic, speak, tap Stop & save. Foreground-only, two-minute maximum; interrupted PCM drafts recover on next open. Listen to and export recordings from the recording archive. Quick dictation remains a separate transcript-only option.
 - Local transcripts, original text preserved, categorisation, search, editing and done/delete; uncertain notes receive a review flag.
 - Watch stores audio before Data Layer asset transfer; a SHA-256 verified durable phone copy is acknowledged. Transcript-only dictation keeps its existing transfer path. Mocks cover retries, dedup and acknowledgements; physical transport not yet verified.
+- Optional free local file transcription on ARM64 Android phones using Vosk. Download and activate one of the English/Spanish language models (~40 MB each) in Offline transcription settings. Watch records and transfers audio; it does not run the engine. No audio upload or paid API required for local inference. Experimental recognizer: unverified text stays in Inbox until confirmed/corrected; original recognition and audio are retained.
 - Optional AI clean-up and file transcription with the user's own OpenAI API key. Separate switches are off by default for new installs. Audio transcription uses file uploads (and separate billing); direct dictation does not save audio. Enabling automatic transcription processes existing eligible recordings too. Do not send sensitive work or personal notes without permission.
 - Transcript-only JSON backup/import; individual audio WAV export from Recordings. No bulk recording backup. Optional configurable HTTPS web inbox address; no automatic phone-to-web sync.
 
 ## Build
 Use JDK 17, Android SDK 35, Gradle 8.9 and Android Gradle Plugin 8.7.3.
-Run `gradle :app:assembleDebug` or see the GitHub Actions workflow. CI outputs a debug APK and QA results. Install an APK signed by the same certificate on both phone and watch. **The CI debug APK cannot upgrade a differently signed installation.** Back up notes before changing installations. Never commit signing keys, API keys, backups or user transcripts.
+Run `gradle :app:assemblePhoneDebug :app:assembleWatchDebug` or see the GitHub Actions workflow. CI outputs two debug APKs and QA results. Use the ARM64 phone APK on the phone and watch APK on Wear OS. Both APKs have the same application ID and must be signed by the same certificate. **The CI debug APK cannot upgrade a differently signed installation.** Back up notes before changing installations. Never commit signing keys, API keys, backups or user transcripts.
 
 ## Try it
-1. Open Pocket on the phone and watch. Select the mic, speak, tap Stop & save. Open Recordings to play the audio or add a transcript. Automatic file transcription requires opt-in API access.
+1. Open Pocket on the phone and watch. Select the mic, speak, tap Stop & save. Open Recordings to play the audio or add a transcript. Set up offline transcription via the one-time language download; cloud transcription is an optional separately consented alternative.
 2. Phone: long-press home screen → Widgets → Pocket → Capture. Actual launcher cell padding varies.
 3. Watch: long-press a compatible watch face → Customize → Complications → choose an editable slot → Pocket capture. Tap to open capture.
 4. Check the original transcript and edit misfiled notes. In settings, optionally add a web inbox address.
@@ -27,3 +28,6 @@ Read [QA report](QA-REPORT.md) and [contributor instructions](AGENTS.md). CI che
 
 ## Web prototype
 The code snapshot in `qa/v1-web` is for testing only. Its identity header relies on a trusted authenticated hosting gateway that strips client-supplied identity headers. It is **not safe to deploy directly on a public origin**. No live web service, private address, database or production notes are included. Automatic authenticated sync remains a future milestone.
+
+## Offline speech engine
+The phone build uses Vosk Android and JNA; the watch flavor excludes both. Language models are separate fixed-version downloads from https://alphacephei.com/vosk/models (Apache 2.0 models). No automatic cloud fallback from an enabled offline mode. This alpha must be hardware-tested before release; see QA-REPORT.md.
